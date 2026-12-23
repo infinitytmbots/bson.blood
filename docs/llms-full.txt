@@ -1,0 +1,1441 @@
+# bson: BSON for Blood
+
+> bson reads and writes BSON and MongoDB Extended JSON in the Blood programming language, and maps documents to your own structs.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/
+
+# bson
+
+MongoDB's document format for the [Blood](https://blood-lang.org) programming language. It reads and writes [BSON](https://bsonspec.org) and Extended JSON, and maps documents to your own structs. To talk to a MongoDB server, use [mongo](https://infinitytmbots.github.io/mongo.blood/), which is built on it.
+
+```
+
+It prints `Ada: {"name":"Ada","born":1815}`.
+
+Number literals need a type, as in `1815i32`, because BSON has several kinds of number.
+
+## Where next
+
+- [Documents](https://infinitytmbots.github.io/bson.blood/documents.html): build them and look things up
+- [Structs](https://infinitytmbots.github.io/bson.blood/structs.html): map documents to your own types
+- [Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html)
+- [Untrusted input](https://infinitytmbots.github.io/bson.blood/untrusted-input.html): limits for data you didn't write
+- [Reference](https://infinitytmbots.github.io/bson.blood/reference/): every public function and type
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/documents.html
+
+# Documents
+
+Build a document with `bson.doc()` and `with`. Fields keep their order.
+
+```rust
+test "docs: build and look up" {
+    let order = bson.doc().with("total", 40i32).with("tags", bson.array(["new", "gift"])).with("ship", bson.doc().with("zip", 75001i32))
+    assert order.get<i64>("total")? == 40
+    assert order.get<Vec<str>>("tags")? == ["new", "gift"]
+    assert order.get<bson.Document>("ship")?.get<i32>("zip")? == 75001
+    assert order.get<Option<str>>("note")? == .None
+}
+```
+
+- `get` converts numbers only when nothing is lost, so an `i32` can be read as an `i64`. Other mismatches are errors that name the field.
+- Ask for an `Option` when a field may be missing.
+- `insert` changes a document in place, `remove` takes a field out, and `entries` walks over them.
+- Write operators such as `r"$set"` as raw strings. In an ordinary Blood string, `$name` inserts a variable.
+- A `Vec<u8>` becomes an array of numbers. Use `bson.Binary` for bytes.
+
+## Read without copying
+
+A `RawDocument` stays in its bytes and allocates nothing. It suits large documents of which you need a few fields.
+
+```rust
+test "docs: read in place" {
+    let bytes = bson.doc().with("skip", "a long text").with("count", 3i32).to_bytes()?
+    let count = bson.RawDocument.new(bytes)?.get("count")?
+    assert count is .Some(n) && n.as_i64() == .Some(3)
+}
+```
+
+It checks what it passes on the way. Call `validate()` first if the rest must be sound too.
+
+## Types
+
+| Blood | BSON |
+|---|---|
+| `i8`, `i16`, `i32`, `u8`, `u16` | 32-bit integer |
+| `i64`, `u32`, `u64` | 64-bit integer, or Decimal128 for a `u64` that doesn't fit |
+| `f32`, `f64` | double |
+| `str`, `bool` | string, bool |
+| `Vec<T>`, `Option<T>` | array, `T` or null |
+| `bson.DateTime`, `std.time.Timestamp` | datetime, to the millisecond |
+| `bson.ObjectId`, `bson.Decimal128`, `bson.Binary`, `bson.Regex`, `bson.Timestamp` | the type of the same name |
+| `std.Uuid` | binary, subtype 4 |
+| `bson.Document`, `bson.Value` | a document, any value |
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/structs.html
+
+# Structs
+
+`@derive(bson.Model)` maps a struct to a document. It also works on enums without payloads, which become strings.
+
+```rust
+@derive(Copy, Eq, bson.Model)
+enum Plan { Free, Paid }
+
+@derive(Eq, bson.Model)
+struct User {
+    @bson.Model(rename: "_id")
+    id: i32,
+    name: str,
+    plan: Plan = .Free,
+    @bson.Model(skip_none)
+    phone: Option<str>,
+}
+
+test "docs: structs" {
+    let ada = User { id: 1, name: "Ada", plan: .Paid, phone: .None }
+    let d = bson.to_document(ada)?
+    assert "$d" == r#"{"_id":1,"name":"Ada","plan":"Paid"}"#
+    assert bson.from_document<User>(d)? == ada
+}
+```
+
+- `rename` sets the field's name in the document.
+- `skip_none` leaves the field out when it is `.None`. Without it, the document has a null.
+
+When reading:
+
+- Fields the struct doesn't have are ignored.
+- A missing `Option` is `.None`, and a field with a default keeps it.
+- Any other missing field is an error.
+
+For types that need more than this, implement `bson.Encode` and `bson.Decode`.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/extended-json.html
+
+# Extended JSON
+
+Extended JSON is MongoDB's way to write BSON as text.
+
+```rust
+test "docs: Extended JSON" {
+    let d = bson.Document.from_json(r#"{"n": 5, "at": {"$date": "2026-12-23T00:00:00Z"}}"#)?
+    assert d.to_json() == r#"{"n":5,"at":{"$date":"2026-12-23T00:00:00Z"}}"#
+    assert d.to_canonical_json() == r#"{"n":{"$numberInt":"5"},"at":{"$date":{"$numberLong":"1797984000000"}}}"#
+}
+```
+
+- `to_json` is easy to read, but a number can come back as another type.
+- `to_canonical_json` keeps every type exactly. Use it for backups and tests.
+- `from_json` reads both.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/untrusted-input.html
+
+# Untrusted input
+
+Lengths, nesting, UTF-8 and type bytes are checked before they are trusted. Bad input is an error with its position, never a crash.
+
+Set tighter limits when you know what to expect:
+
+```rust
+fn read_event(body: str) -> bson.Document fails { bson.Error } {
+    bson.Document.from_json_with(body, bson.DecodeOptions { max_bytes: 65_536, max_depth: 16, max_values: 5_000 })?
+}
+
+test "docs: limits" {
+    assert read_event(r#"{"ok": true}"#)?.get<bool>("ok")?
+    assert (try read_event("[".repeat(100))) is .Err(_)
+    assert (try read_event("{\"a\":\"${"x".repeat(70_000)}\"}")) is .Err(.TooLarge { .. })
+}
+```
+
+`Document.from_bytes_with` takes the same options for BSON.
+
+| Limit | Default |
+|---|---|
+| `max_bytes` | 16 MiB of input |
+| `max_depth` | 200 for BSON, 128 for Extended JSON |
+| `max_values` | 2,000,000 fields and array elements |
+
+> Valid isn't the same as safe. A document from a user can contain MongoDB operators such as `$ne`. Never use one as a filter. Read the fields you expect, and build the filter from them.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/binary.html
+
+# Binary
+
+```rust
+@derive(Eq, Hash)
+pub struct Binary {
+    /// One of the constants below, or 128 to 255 for your own use.
+    pub subtype: u8,
+    pub bytes: Vec<u8>,
+}
+```
+
+Bytes, tagged with what they mean.
+
+## Binary.GENERIC
+
+```rust
+pub const Binary.GENERIC: u8 = 0
+```
+
+## Binary.FUNCTION
+
+```rust
+pub const Binary.FUNCTION: u8 = 1
+```
+
+## Binary.OLD
+
+```rust
+pub const Binary.OLD: u8 = 2
+```
+
+The old generic subtype. Its extra length prefix is added and removed for you.
+
+## Binary.UUID_OLD
+
+```rust
+pub const Binary.UUID_OLD: u8 = 3
+```
+
+UUIDs from old drivers, whose byte order depended on the language.
+
+## Binary.UUID
+
+```rust
+pub const Binary.UUID: u8 = 4
+```
+
+## Binary.MD5
+
+```rust
+pub const Binary.MD5: u8 = 5
+```
+
+## Binary.ENCRYPTED
+
+```rust
+pub const Binary.ENCRYPTED: u8 = 6
+```
+
+## Binary.COLUMN
+
+```rust
+pub const Binary.COLUMN: u8 = 7
+```
+
+## Binary.SENSITIVE
+
+```rust
+pub const Binary.SENSITIVE: u8 = 8
+```
+
+## Binary.VECTOR
+
+```rust
+pub const Binary.VECTOR: u8 = 9
+```
+
+Packed numbers, used by vector search.
+
+## Binary.USER_DEFINED
+
+```rust
+pub const Binary.USER_DEFINED: u8 = 128
+```
+
+The first subtype free for your own use.
+
+## Binary.new
+
+```rust
+pub fn Binary.new(move bytes: Vec<u8>) -> Binary
+```
+
+Plain bytes, with the generic subtype.
+
+## Binary.from_uuid
+
+```rust
+pub fn Binary.from_uuid(id: std.Uuid) -> Binary
+```
+
+A UUID in subtype 4.
+
+## Binary.to_uuid
+
+```rust
+pub fn Binary.to_uuid(b: Binary) -> Option<std.Uuid>
+```
+
+The UUID, if this is subtype 4 and 16 bytes long.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/datetime.html
+
+# DateTime
+
+```rust
+@derive(Copy, Eq, Ord, Hash)
+pub struct DateTime {
+    // private fields
+}
+```
+
+Milliseconds since 1970 in UTC. Reaches about 292 million years either way, far past the range
+of `std.time.Timestamp`.
+
+## DateTime.from_millis
+
+```rust
+pub fn DateTime.from_millis(ms: i64) -> DateTime
+```
+
+## DateTime.millis
+
+```rust
+pub fn DateTime.millis(d: DateTime) -> i64
+```
+
+Milliseconds since 1970, negative before it.
+
+## DateTime.from_time
+
+```rust
+pub fn DateTime.from_time(t: std.time.Timestamp) -> DateTime
+```
+
+Drops anything finer than a millisecond, rounding towards the past.
+
+## DateTime.to_time
+
+```rust
+pub fn DateTime.to_time(d: DateTime) -> Option<std.time.Timestamp>
+```
+
+The same instant as a `std.time.Timestamp`, or `.None` outside the years 1678 to 2261.
+
+## DateTime.to_rfc3339
+
+```rust
+pub fn DateTime.to_rfc3339(d: DateTime) -> str
+```
+
+RFC 3339 in UTC, such as `2012-12-24T12:15:30.501Z`. Whole seconds have no fraction. Years
+outside 0 to 9999 get a sign, which RFC 3339 has no form for.
+
+## DateTime.parse_rfc3339
+
+```rust
+pub fn DateTime.parse_rfc3339(text: str) -> DateTime fails { Error }
+```
+
+Reads RFC 3339 with a zone, such as `2012-12-24T12:15:30.501Z` or `...+01:00`. Digits past the
+millisecond are checked, then dropped. Years run from 0000 to 9999.
+
+## Timestamp.to_u64
+
+```rust
+pub fn Timestamp.to_u64(t: Timestamp) -> u64
+```
+
+`time` in the high half and `increment` in the low half, as stored.
+
+## Timestamp.from_u64
+
+```rust
+pub fn Timestamp.from_u64(bits: u64) -> Timestamp
+```
+
+## Timestamp
+
+```rust
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct Timestamp {
+    /// Seconds since 1970.
+    pub time: u32,
+    /// Orders operations within the same second.
+    pub increment: u32,
+}
+```
+
+MongoDB's internal timestamp, used by the oplog and transactions. For dates, use [`DateTime`](https://infinitytmbots.github.io/bson.blood/reference/datetime.html#datetime).
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/decimal128.html
+
+# Decimal128
+
+```rust
+@derive(Copy, Eq, Hash)
+pub struct Decimal128 {
+    // private fields
+}
+```
+
+A decimal number with up to 34 digits and an exponent from -6176 to 6111.
+
+It keeps trailing zeros, so `1.0` and `1.00` are different values here, though MongoDB's
+queries treat them as equal. For arithmetic, convert it to a type made for that.
+
+## Decimal128.NAN
+
+```rust
+pub const Decimal128.NAN: Decimal128 = Decimal128 { high: 0x7c00_0000_0000_0000, low: 0 }
+```
+
+## Decimal128.INFINITY
+
+```rust
+pub const Decimal128.INFINITY: Decimal128 = Decimal128 { high: 0x7800_0000_0000_0000, low: 0 }
+```
+
+## Decimal128.NEG_INFINITY
+
+```rust
+pub const Decimal128.NEG_INFINITY: Decimal128 = Decimal128 { high: 0xf800_0000_0000_0000, low: 0 }
+```
+
+## Decimal128.from_bits
+
+```rust
+pub fn Decimal128.from_bits(hi: u64, lo: u64) -> Decimal128
+```
+
+The value whose IEEE 754 bits (binary integer coding) are `hi` and `lo`.
+
+## Decimal128.hi
+
+```rust
+pub fn Decimal128.hi(d: Decimal128) -> u64
+```
+
+The high 64 bits.
+
+## Decimal128.lo
+
+```rust
+pub fn Decimal128.lo(d: Decimal128) -> u64
+```
+
+The low 64 bits.
+
+## Decimal128.is_nan
+
+```rust
+pub fn Decimal128.is_nan(d: Decimal128) -> bool
+```
+
+## Decimal128.is_infinite
+
+```rust
+pub fn Decimal128.is_infinite(d: Decimal128) -> bool
+```
+
+## Decimal128.is_negative
+
+```rust
+pub fn Decimal128.is_negative(d: Decimal128) -> bool
+```
+
+True for every value with a minus sign, `-0` included.
+
+## Decimal128.from_u64
+
+```rust
+pub fn Decimal128.from_u64(n: u64) -> Decimal128
+```
+
+## Decimal128.from_i64
+
+```rust
+pub fn Decimal128.from_i64(n: i64) -> Decimal128
+```
+
+## Decimal128.parse
+
+```rust
+pub fn Decimal128.parse(text: str) -> Decimal128 fails { Error }
+```
+
+Reads decimal text such as `12.50`, `1E-7`, `NaN` or `-Infinity`, in either case.
+
+Fails instead of rounding: text with more than 34 significant digits, or an exponent out of
+range, is refused. Trailing zeros are kept when they fit.
+
+## Decimal128.to_u64
+
+```rust
+pub fn Decimal128.to_u64(d: Decimal128) -> Option<u64>
+```
+
+The value as an integer, or `.None` if it has a fraction or doesn't fit.
+
+## Decimal128.to_i64
+
+```rust
+pub fn Decimal128.to_i64(d: Decimal128) -> Option<i64>
+```
+
+The value as an integer, or `.None` if it has a fraction or doesn't fit.
+
+## Decimal128.to_f64
+
+```rust
+pub fn Decimal128.to_f64(d: Decimal128) -> f64
+```
+
+The nearest `f64`. Past its range this is an infinity or zero.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/document.html
+
+# Document
+
+```rust
+@derive(Eq)
+pub struct Document {
+    // private fields
+}
+```
+
+An ordered list of fields.
+
+Lookups scan from the front, which is fastest for the small documents MongoDB is used with.
+BSON allows a key twice; decoding keeps both, and lookups find the first.
+
+## Document.from_bytes
+
+```rust
+pub fn Document.from_bytes(bytes: [u8]) -> Document fails { Error }
+```
+
+Reads one document, which must fill `bytes` exactly.
+
+## Document.from_bytes_with
+
+```rust
+pub fn Document.from_bytes_with(bytes: [u8], options: DecodeOptions) -> Document fails { Error }
+```
+
+Like [`Document.from_bytes`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-from-bytes), with your own limits.
+
+## Document.to_bytes
+
+```rust
+pub fn Document.to_bytes(d: Document) -> Vec<u8> fails { Error }
+```
+
+The document as BSON.
+
+Fails if a key or regex holds a NUL byte, if nesting passes [`MAX_DEPTH`](https://infinitytmbots.github.io/bson.blood/reference/package.html#max-depth), or if the result
+would pass 2 GiB.
+
+## Document.write_to
+
+```rust
+pub fn Document.write_to(d: Document, mut out: std.bytes.Bytes) fails { Error }
+```
+
+Appends the document to `out`, which is left as it was on failure.
+
+## Document.new
+
+```rust
+pub fn Document.new() -> Document
+```
+
+## Document.len
+
+```rust
+pub fn Document.len(d: Document) -> u64
+```
+
+## Document.is_empty
+
+```rust
+pub fn Document.is_empty(d: Document) -> bool
+```
+
+## Document.entries
+
+```rust
+pub fn Document.entries(d: Document) -> [Entry]
+```
+
+The fields in order.
+
+## Document.into_entries
+
+```rust
+pub fn Document.into_entries(move d: Document) -> Vec<Entry>
+```
+
+The fields in order, taking the document apart.
+
+## Document.with
+
+```rust
+pub fn Document.with<T: Encode>(move d: Document, key: view str, value: T) -> Document from {}
+```
+
+Sets `key` and returns the document, so calls can be chained.
+
+## Document.with_value
+
+```rust
+pub fn Document.with_value(move d: Document, key: view str, move value: Value) -> Document
+```
+
+Like [`Document.with`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-with), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+
+## Document.insert
+
+```rust
+pub fn Document.insert<T: Encode>(mut d: Document, key: view str, value: T)
+```
+
+Sets `key`, replacing its value in place or adding it at the end.
+
+## Document.insert_value
+
+```rust
+pub fn Document.insert_value(mut d: Document, key: view str, move value: Value)
+```
+
+Like [`Document.insert`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-insert), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+
+## Document.push
+
+```rust
+pub fn Document.push<T: Encode>(mut d: Document, key: view str, value: T)
+```
+
+Adds a field at the end without looking for `key` first. Faster for wide documents, and the
+way to write a key twice.
+
+## Document.push_value
+
+```rust
+pub fn Document.push_value(mut d: Document, key: view str, move value: Value)
+```
+
+Like [`Document.push`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-push), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+
+## Document.contains
+
+```rust
+pub fn Document.contains(d: Document, key: str) -> bool
+```
+
+## Document.get
+
+```rust
+pub fn Document.get<T: Decode>(d: Document, key: str) -> T from {} fails { Error }
+```
+
+Reads `key` as a `T`, converting numbers when nothing is lost.
+
+Fails with `Error.Missing`, `Error.WrongType` or `Error.OutOfRange`, each naming the
+field. Ask for an `Option<T>` when the field may be missing or null.
+
+## Document.get_view
+
+```rust
+pub fn Document.get_view(d: Document, key: str) -> Option<view Value>
+```
+
+Borrows the value of `key`.
+
+## Document.remove
+
+```rust
+pub fn Document.remove(mut d: Document, key: str) -> Option<Value>
+```
+
+Removes `key` and returns its value. The other fields keep their order.
+
+## Document.to_json
+
+```rust
+pub fn Document.to_json(d: Document) -> str
+```
+
+Relaxed Extended JSON: easy to read, but numbers lose their exact BSON type.
+
+It fails for nothing, but nesting past 128 levels can't be read back.
+
+## Document.to_canonical_json
+
+```rust
+pub fn Document.to_canonical_json(d: Document) -> str
+```
+
+Canonical Extended JSON: every value keeps its exact BSON type.
+
+## Document.from_json
+
+```rust
+pub fn Document.from_json(text: str) -> Document fails { Error }
+```
+
+Reads a JSON object, taking canonical, relaxed and mixed Extended JSON.
+
+Plain integers become an `Int32` or `Int64`, whichever is the smallest that fits, and other
+numbers a `Double`. Type wrappers must be complete and exact. Nesting stops at 128 levels.
+
+## Document.from_json_with
+
+```rust
+pub fn Document.from_json_with(text: str, options: DecodeOptions) -> Document fails { Error }
+```
+
+Applies the input byte limit before parsing. Each field and array element, including
+those inside Extended JSON wrappers, counts towards the value budget.
+
+## Entry
+
+```rust
+@derive(Eq)
+pub struct Entry {
+    pub key: str,
+    pub value: Value,
+}
+```
+
+One field of a [`Document`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document).
+
+## doc
+
+```rust
+pub fn doc() -> Document
+```
+
+An empty document, ready for [`Document.with`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-with).
+
+## value
+
+```rust
+pub fn value<T: Encode>(x: T) -> Value from {}
+```
+
+Anything that can be written as BSON, as a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value): `bson.value(5i32)`.
+
+## array
+
+```rust
+pub fn array<T: Encode>(items: [T]) -> Value from {}
+```
+
+An array from a list of anything that can be written as BSON: `bson.array(["a", "b"])`. For mixed
+types, pass a list of [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value)s.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/kind.html
+
+# Kind
+
+```rust
+@derive(Copy, Eq, Show)
+pub enum Kind {
+    Double,
+    Str,
+    Document,
+    Array,
+    Binary,
+    /// Deprecated by MongoDB, but still found in old data.
+    Undefined,
+    ObjectId,
+    Bool,
+    DateTime,
+    Null,
+    Regex,
+    /// Deprecated by MongoDB, but still found in old data.
+    DbPointer,
+    JavaScript,
+    /// Deprecated by MongoDB, but still found in old data.
+    Symbol,
+    /// Deprecated by MongoDB, but still found in old data.
+    CodeWithScope,
+    Int32,
+    Timestamp,
+    Int64,
+    Decimal128,
+    MinKey,
+    MaxKey,
+}
+```
+
+Every BSON type.
+
+## Kind.tag
+
+```rust
+pub fn Kind.tag(kind: Kind) -> u8
+```
+
+The byte that marks `kind` on the wire.
+
+## Kind.from_tag
+
+```rust
+pub fn Kind.from_tag(tag: u8) -> Option<Kind>
+```
+
+The kind a wire byte stands for, or `.None` if BSON has no such type.
+
+## Kind.alias
+
+```rust
+pub fn Kind.alias(kind: Kind) -> str
+```
+
+The name MongoDB's `$type` operator uses, such as `objectId` or `int`.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/objectid.html
+
+# ObjectId
+
+```rust
+@derive(Copy, Eq, Hash)
+pub struct ObjectId {
+    // private fields
+}
+```
+
+A 12-byte identifier: 4 bytes of seconds since 1970, 5 random bytes, and a 3-byte counter.
+
+## ObjectId.ZERO
+
+```rust
+pub const ObjectId.ZERO: ObjectId = ObjectId { raw: [0u8; 12] }
+```
+
+The ObjectId whose bytes are all zero.
+
+## ObjectId.from_bytes
+
+```rust
+pub fn ObjectId.from_bytes(raw: [u8; 12]) -> ObjectId
+```
+
+## ObjectId.bytes
+
+```rust
+pub fn ObjectId.bytes(id: ObjectId) -> [u8; 12]
+```
+
+The 12 bytes, in the order they are stored.
+
+## ObjectId.parse
+
+```rust
+pub fn ObjectId.parse(text: str) -> ObjectId fails { Error }
+```
+
+Reads 24 hex digits in either case.
+
+## ObjectId.to_hex
+
+```rust
+pub fn ObjectId.to_hex(id: ObjectId) -> str
+```
+
+24 lowercase hex digits.
+
+## ObjectId.seconds
+
+```rust
+pub fn ObjectId.seconds(id: ObjectId) -> u32
+```
+
+Seconds since 1970 stored in the first four bytes.
+
+## ObjectId.created_at
+
+```rust
+pub fn ObjectId.created_at(id: ObjectId) -> DateTime
+```
+
+When the id was made, to the second.
+
+## ObjectIdGenerator.new
+
+```rust
+pub fn ObjectIdGenerator.new(process: [u8; 5], counter: u32) -> ObjectIdGenerator
+```
+
+`process` identifies this process and `counter` is where counting starts (its low 24 bits).
+
+## ObjectIdGenerator.next
+
+```rust
+pub fn ObjectIdGenerator.next(mut g: ObjectIdGenerator, seconds: u32) -> ObjectId
+```
+
+The next id for a clock reading in `seconds` since 1970.
+
+## ObjectIdGenerator
+
+```rust
+pub struct ObjectIdGenerator {
+    // private fields
+}
+```
+
+Makes unique ObjectIds.
+
+Use one generator per process. Its randomness comes from you, so this package needs no
+capabilities: pass 5 random bytes and a random counter start.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html
+
+# RawDocument
+
+```rust
+@derive(Copy)
+pub struct RawDocument {
+    // private fields
+}
+```
+
+A document still in its bytes. Copying it copies a pointer, and nothing here allocates.
+
+Each step checks what it touches: lengths, type bytes, terminators and UTF-8. Fields you don't
+reach aren't checked, so call [`RawDocument.validate`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument-validate) first if that matters.
+
+## RawDocument.to_document
+
+```rust
+pub fn RawDocument.to_document(d: RawDocument) -> Document fails { Error }
+```
+
+Copies the document out, with the default limits on depth and number of values.
+
+## RawDocument.new
+
+```rust
+pub fn RawDocument.new(bytes: [u8]) -> RawDocument fails { Error }
+```
+
+Wraps `bytes`, which must hold exactly one document.
+
+## RawDocument.bytes
+
+```rust
+pub fn RawDocument.bytes(d: RawDocument) -> [u8]
+```
+
+The whole document, length prefix included.
+
+## RawDocument.iter
+
+```rust
+pub fn RawDocument.iter(d: RawDocument) -> RawIter
+```
+
+## RawDocument.get
+
+```rust
+pub fn RawDocument.get(d: RawDocument, key: str) -> Option<RawValue> fails { Error }
+```
+
+The first field called `key`. Fails if the bytes before it are malformed.
+
+## RawDocument.validate
+
+```rust
+pub fn RawDocument.validate(d: RawDocument) fails { Error }
+```
+
+Checks the whole document, nested ones included, without allocating.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/rawvalue.html
+
+# RawValue
+
+```rust
+@derive(Copy)
+pub struct RawValue {
+    // private fields
+}
+```
+
+A value still in its bytes, with its framing already checked.
+
+## RawValue.kind
+
+```rust
+pub fn RawValue.kind(v: RawValue) -> Kind
+```
+
+## RawValue.bytes
+
+```rust
+pub fn RawValue.bytes(v: RawValue) -> [u8]
+```
+
+The value's bytes, exactly as stored.
+
+## RawValue.as_bool
+
+```rust
+pub fn RawValue.as_bool(v: RawValue) -> Option<bool>
+```
+
+## RawValue.as_i64
+
+```rust
+pub fn RawValue.as_i64(v: RawValue) -> Option<i64>
+```
+
+An `Int32` or `Int64`.
+
+## RawValue.as_f64
+
+```rust
+pub fn RawValue.as_f64(v: RawValue) -> Option<f64>
+```
+
+A `Double`, or an `Int32`.
+
+## RawValue.as_str_bytes
+
+```rust
+pub fn RawValue.as_str_bytes(v: RawValue) -> Option<[u8]>
+```
+
+The text of a `Str`, as valid UTF-8 bytes in place.
+
+## RawValue.as_object_id
+
+```rust
+pub fn RawValue.as_object_id(v: RawValue) -> Option<ObjectId>
+```
+
+## RawValue.as_date_time
+
+```rust
+pub fn RawValue.as_date_time(v: RawValue) -> Option<DateTime>
+```
+
+## RawValue.as_document
+
+```rust
+pub fn RawValue.as_document(v: RawValue) -> Option<RawDocument> fails { Error }
+```
+
+A nested document or array, in place. An array's keys are `0`, `1` and so on.
+
+## RawValue.to_value
+
+```rust
+pub fn RawValue.to_value(v: RawValue) -> Value fails { Error }
+```
+
+Copies the value out, with the default limits on depth and number of values.
+
+## RawEntry
+
+```rust
+@derive(Copy)
+pub struct RawEntry {
+    /// The key, as valid UTF-8.
+    pub key: [u8],
+    pub value: RawValue,
+}
+```
+
+One field of a [`RawDocument`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument).
+
+## RawIter.next
+
+```rust
+pub fn RawIter.next(mut it: RawIter) -> Option<RawEntry> fails { Error }
+```
+
+The next field, or `.None` at the end.
+
+## RawIter
+
+```rust
+@derive(Copy)
+pub struct RawIter {
+    // private fields
+}
+```
+
+Walks the fields of a [`RawDocument`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument).
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/value.html
+
+# Value
+
+```rust
+pub enum Value {
+    Double(f64),
+    Str(str),
+    Document(Document),
+    Array(Vec<Value>),
+    Binary(Binary),
+    Undefined,
+    ObjectId(ObjectId),
+    Bool(bool),
+    DateTime(DateTime),
+    Null,
+    Regex(Regex),
+    DbPointer(DbPointer),
+    JavaScript(str),
+    Symbol(str),
+    CodeWithScope(CodeWithScope),
+    Int32(i32),
+    Timestamp(Timestamp),
+    Int64(i64),
+    Decimal128(Decimal128),
+    /// Sorts before every other value.
+    MinKey,
+    /// Sorts after every other value.
+    MaxKey,
+}
+```
+
+Any BSON value.
+
+Text and bytes are owned. Two values are equal when their types and contents match, so `1` as
+an `Int32` isn't equal to `1` as an `Int64`. `NaN` equals `NaN`.
+
+## Value.to_json
+
+```rust
+pub fn Value.to_json(v: Value) -> str
+```
+
+The value as relaxed Extended JSON.
+
+## Value.kind
+
+```rust
+pub fn Value.kind(v: Value) -> Kind
+```
+
+## Value.is_null
+
+```rust
+pub fn Value.is_null(v: Value) -> bool
+```
+
+## Value.as_bool
+
+```rust
+pub fn Value.as_bool(v: Value) -> Option<bool>
+```
+
+## Value.as_i64
+
+```rust
+pub fn Value.as_i64(v: Value) -> Option<i64>
+```
+
+An `Int32` or `Int64`.
+
+## Value.as_f64
+
+```rust
+pub fn Value.as_f64(v: Value) -> Option<f64>
+```
+
+A `Double`, or an `Int32`.
+
+## Value.as_str_view
+
+```rust
+pub fn Value.as_str_view(v: Value) -> Option<view str>
+```
+
+Borrows the text of a `Str`.
+
+## Value.as_object_id
+
+```rust
+pub fn Value.as_object_id(v: Value) -> Option<ObjectId>
+```
+
+## Value.as_date_time
+
+```rust
+pub fn Value.as_date_time(v: Value) -> Option<DateTime>
+```
+
+## Value.as_document
+
+```rust
+pub fn Value.as_document(v: Value) -> Option<view Document>
+```
+
+Borrows a nested document.
+
+## Value.as_array
+
+```rust
+pub fn Value.as_array(v: Value) -> Option<[Value]>
+```
+
+Borrows the items of an `Array`.
+
+## Value.to
+
+```rust
+pub fn Value.to<T: Decode>(v: Value) -> T from {} fails { Error }
+```
+
+The value as a `T`, converting numbers when nothing is lost.
+
+## DbPointer
+
+```rust
+@derive(Eq, Show)
+pub struct DbPointer {
+    /// The database and collection, such as `shop.orders`.
+    pub target: str,
+    pub id: ObjectId,
+}
+```
+
+A reference to a document in another collection. Deprecated by MongoDB.
+
+## CodeWithScope
+
+```rust
+@derive(Eq)
+pub struct CodeWithScope {
+    pub code: str,
+    pub scope: Document,
+}
+```
+
+JavaScript with the variables it closes over. Deprecated by MongoDB.
+
+## Regex.new
+
+```rust
+pub fn Regex.new(pattern: str, options: str) -> Regex
+```
+
+## Regex
+
+```rust
+@derive(Eq, Show)
+pub struct Regex {
+    pub pattern: str,
+    /// Letters such as `i` and `m`. They are written in alphabetical order, as BSON requires.
+    pub options: str,
+}
+```
+
+A regular expression, as MongoDB stores it. This package doesn't run them.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/other-types.html
+
+# Other types
+
+## Error.offset
+
+```rust
+pub fn Error.offset(e: Error) -> Option<u64>
+```
+
+Where in the input the failure happened, when that is known.
+
+## Error.path
+
+```rust
+pub fn Error.path(e: Error) -> str
+```
+
+The dotted path of the field at fault, such as `address.zip`, or `""` when there is none.
+
+## Error
+
+```rust
+@derive(Eq)
+pub enum Error {
+    /// The bytes aren't valid BSON.
+    Malformed { at: u64, reason: str },
+    /// Text in the BSON isn't valid UTF-8.
+    InvalidUtf8 { at: u64 },
+    /// BSON has no type with this byte.
+    UnknownType { at: u64, tag: u8 },
+    /// Documents are nested deeper than the limit.
+    TooDeep { limit: u64 },
+    /// The input or output is bigger than the limit, in bytes (or in values, for `max_values`).
+    TooLarge { size: u64, limit: u64 },
+    /// The text isn't valid Extended JSON.
+    Json { at: u64, reason: str },
+    /// The text isn't a valid `what`, such as an ObjectId.
+    Invalid { what: str, at: u64 },
+    /// `what` holds a NUL byte, which BSON uses to end keys and regular expressions.
+    NulByte { what: str },
+    /// The document has no field at `path`.
+    Missing { path: str },
+    /// The field at `path` holds another type.
+    WrongType { path: str, expected: str, found: Kind },
+    /// The number at `path` doesn't fit in `expected`.
+    OutOfRange { path: str, expected: str },
+}
+```
+
+Every failure in this package. Offsets count bytes from the start of the input.
+
+---
+
+Source: https://infinitytmbots.github.io/bson.blood/reference/package.html
+
+# Package
+
+## MAX_DEPTH
+
+```rust
+pub const MAX_DEPTH: u64 = 200
+```
+
+The deepest nesting this package reads or writes. MongoDB itself stops at 100.
+
+## DecodeOptions
+
+```rust
+@derive(Copy)
+pub struct DecodeOptions {
+    /// Largest document, in bytes. MongoDB's own limit is 16 MiB.
+    pub max_bytes: u64 = 16_777_216,
+    /// Deepest nesting, up to MAX_DEPTH. The outer document is level 1.
+    pub max_depth: u64 = MAX_DEPTH,
+    /// Most values in total. A value takes a few bytes of BSON but far more memory once decoded.
+    pub max_values: u64 = 2_000_000,
+}
+```
+
+Limits for bytes you didn't write yourself.
+
+## Encode
+
+```rust
+pub trait Encode {
+    fn to_bson(x: Self) -> Value from {};
+}
+```
+
+## Decode
+
+```rust
+pub trait Decode {
+    /// Fails with Error.WrongType or Error.OutOfRange. Leave `path` empty: the document
+    /// around the value fills it in.
+    fn from_bson(v: Value) -> Self from {} fails { Error };
+    /// The value to use when a field isn't there. `.None`, the default, makes that an error.
+    fn if_missing() -> Option<Self> from {} { .None }
+}
+```
+
+## wrong_type
+
+```rust
+pub fn wrong_type(expected: str, found: Value) -> Error
+```
+
+The error for a value of the wrong type, for your own [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode) implementations.
+
+## ModelAttrs
+
+```rust
+pub struct ModelAttrs {
+    /// The name to use in BSON, such as `_id`.
+    pub rename: str = "",
+    /// On an `Option` field: leave it out instead of writing null.
+    pub skip_none: bool = false,
+}
+```
+
+What `@bson.Model(..)` may set on a field or variant.
+
+## Model
+
+```rust
+@deriver(expand_derives: [bson.Encode, bson.Decode], attrs: bson.ModelAttrs)
+pub trait Model {}
+```
+
+Derives [`Encode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#encode) and [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode).
+
+A struct becomes a document with its fields in order. When reading, unknown fields are ignored,
+and a missing one falls back to `.None` for an `Option` or to the field's default if it has
+one. An enum without payloads becomes its variant's name.
+
+```rust
+@derive(bson.Model)
+struct User {
+    @bson.Model(rename: "_id")
+    id: bson.ObjectId,
+    name: str,
+    visits: i64 = 0,
+}
+```
+
+## to_document
+
+```rust
+pub fn to_document<T: Encode>(x: T) -> Document from {} fails { Error }
+```
+
+Your value as a document. Fails if `T` isn't written as one.
+
+## from_document
+
+```rust
+pub fn from_document<T: Decode>(d: Document) -> T from {} fails { Error }
+```
+
+A `T` from a document.
+
+## derive_encode
+
+```rust
+pub fn derive_encode(s: std.meta.Schema) -> std.meta.DerivePlan
+```
+
+Compile-time half of `@derive(bson.Model)` for [`Encode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#encode).
+
+## derive_decode
+
+```rust
+pub fn derive_decode(s: std.meta.Schema) -> std.meta.DerivePlan
+```
+
+Compile-time half of `@derive(bson.Model)` for [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode).

@@ -1,5 +1,6 @@
 ---
 title: Other types
+description: "Reference for bson in Blood: Error.offset, Error.path, Error."
 parent: Reference
 nav_order: 10
 ---

@@ -1,5 +1,6 @@
 ---
 title: Decimal128
+description: "bson.Decimal128 in Blood: a decimal number with up to 34 digits and an exponent from -6176 to 6111."
 parent: Reference
 nav_order: 3
 ---

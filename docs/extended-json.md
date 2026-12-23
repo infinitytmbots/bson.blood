@@ -1,5 +1,6 @@
 ---
 title: Extended JSON
+description: "Convert between BSON and MongoDB Extended JSON in Blood, in the relaxed or the canonical form."
 nav_order: 4
 ---
 

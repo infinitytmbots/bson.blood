@@ -1,5 +1,6 @@
 ---
 title: Binary
+description: "bson.Binary in Blood: bytes, tagged with what they mean."
 parent: Reference
 nav_order: 1
 ---

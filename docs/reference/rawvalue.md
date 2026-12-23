@@ -1,5 +1,6 @@
 ---
 title: RawValue
+description: "bson.RawValue in Blood: a value still in its bytes, with its framing already checked."
 parent: Reference
 nav_order: 8
 ---

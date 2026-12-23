@@ -1,5 +1,6 @@
 ---
 title: Document
+description: "bson.Document in Blood: an ordered list of fields."
 parent: Reference
 nav_order: 4
 ---

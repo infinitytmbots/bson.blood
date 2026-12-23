@@ -1,5 +1,6 @@
 ---
 title: Structs
+description: "Map BSON documents to Blood structs and enums with derive: rename fields, set defaults and leave out empty values."
 nav_order: 3
 ---
 

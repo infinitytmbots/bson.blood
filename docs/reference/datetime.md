@@ -1,5 +1,6 @@
 ---
 title: DateTime
+description: "bson.DateTime in Blood: milliseconds since 1970 in UTC."
 parent: Reference
 nav_order: 2
 ---

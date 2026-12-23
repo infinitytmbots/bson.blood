@@ -1,13 +1,13 @@
-title: bson
-description: MongoDB's document format for Blood
+title: "bson: BSON for Blood"
+description: "bson reads and writes BSON and MongoDB Extended JSON in the Blood programming language, and maps documents to your own structs."
 remote_theme: just-the-docs/just-the-docs@v0.12.0
-plugins: [jekyll-remote-theme, jekyll-seo-tag]
+plugins: [jekyll-remote-theme, jekyll-seo-tag, jekyll-sitemap]
 url: https://infinitytmbots.github.io
 baseurl: /bson.blood
 color_scheme: blood
 defaults:
   - scope: { path: "" }
-    values: { layout: default }
+    values: { layout: default, image: { path: /assets/preview.png, width: 1200, height: 630, alt: "bson: BSON for Blood" } }
 heading_anchors: true
 aux_links:
   GitHub: https://github.com/infinitytmbots/bson.blood
@@ -15,3 +15,7 @@ aux_links:
 callouts:
   warning: { title: Warning, color: red }
   note: { title: Note, color: grey-dk }
+author: Joshua Varghese
+twitter:
+  username: joshuav003
+  card: summary_large_image

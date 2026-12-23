@@ -1,5 +1,6 @@
 ---
 title: Untrusted input
+description: "Decode BSON and Extended JSON from strangers safely in Blood, with limits on size, depth and number of values."
 nav_order: 5
 ---
 

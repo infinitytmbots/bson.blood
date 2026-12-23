@@ -1,5 +1,6 @@
 ---
 title: Documents
+description: "Build BSON documents in Blood, look up fields by type, read without copying, and see how Blood and BSON types match."
 nav_order: 2
 ---
 

@@ -1,12 +1,13 @@
 ---
 title: Get started
+description: "Install the BSON library for the Blood programming language, and encode and decode your first document."
 nav_order: 1
 permalink: /
 ---
 
 # bson
 
-MongoDB's document format for [Blood](https://github.com/anomalyco/blood). It reads and writes [BSON](https://bsonspec.org) and Extended JSON, and maps documents to your own structs. To talk to a MongoDB server, use [mongo](https://infinitytmbots.github.io/mongo.blood/), which is built on it.
+MongoDB's document format for the [Blood](https://blood-lang.org) programming language. It reads and writes [BSON](https://bsonspec.org) and Extended JSON, and maps documents to your own structs. To talk to a MongoDB server, use [mongo](https://infinitytmbots.github.io/mongo.blood/), which is built on it.
 
 {: .warning }
 > Blood is early pre-alpha and will change a lot, with no backward compatibility before 1.0.

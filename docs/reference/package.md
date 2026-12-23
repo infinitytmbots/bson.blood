@@ -1,5 +1,6 @@
 ---
 title: Package
+description: "Reference for bson in Blood: MAX_DEPTH, DecodeOptions, Encode, Decode, wrong_type, ModelAttrs."
 parent: Reference
 nav_order: 11
 ---

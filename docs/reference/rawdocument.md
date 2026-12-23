@@ -1,5 +1,6 @@
 ---
 title: RawDocument
+description: "bson.RawDocument in Blood: a document still in its bytes."
 parent: Reference
 nav_order: 7
 ---

@@ -1,5 +1,6 @@
 ---
 title: Kind
+description: "bson.Kind in Blood: every BSON type."
 parent: Reference
 nav_order: 5
 ---

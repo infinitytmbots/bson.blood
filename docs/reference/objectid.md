@@ -1,5 +1,6 @@
 ---
 title: ObjectId
+description: "bson.ObjectId in Blood: a 12-byte identifier: 4 bytes of seconds since 1970, 5 random bytes, and a 3-byte counter."
 parent: Reference
 nav_order: 6
 ---

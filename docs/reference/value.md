@@ -1,5 +1,6 @@
 ---
 title: Value
+description: "bson.Value in Blood: any BSON value."
 parent: Reference
 nav_order: 9
 ---
