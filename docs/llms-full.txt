@@ -8,21 +8,43 @@ Source: https://infinitytmbots.github.io/bson.blood/
 
 # bson
 
-MongoDB's document format for the [Blood](https://blood-lang.org) programming language. It reads and writes [BSON](https://bsonspec.org) and Extended JSON, and maps documents to your own structs. To talk to a MongoDB server, use [mongo](https://infinitytmbots.github.io/mongo.blood/), which is built on it.
+This [Blood](https://blood-lang.org/) package reads and writes [BSON](https://bsonspec.org) and MongoDB Extended JSON. You can work with documents in memory without a database. Use [mongo](https://infinitytmbots.github.io/mongo.blood/) to connect to a server.
 
+## Install
+
+Use Blood 0.0.21 for this release. The compiler is in pre-alpha and can introduce breaking changes.
+
+```sh
+blood pkg add github:infinitytmbots/bson.blood@v0.1.1 --name bson
+blood pkg lock
 ```
 
-It prints `Ada: {"name":"Ada","born":1815}`.
+The package has no dependencies and requests no capabilities.
 
-Number literals need a type, as in `1815i32`, because BSON has several kinds of number.
+## First program
 
-## Where next
+Save this as `main.blood` in a package named `app`.
 
-- [Documents](https://infinitytmbots.github.io/bson.blood/documents.html): build them and look things up
-- [Structs](https://infinitytmbots.github.io/bson.blood/structs.html): map documents to your own types
-- [Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html)
-- [Untrusted input](https://infinitytmbots.github.io/bson.blood/untrusted-input.html): limits for data you didn't write
-- [Reference](https://infinitytmbots.github.io/bson.blood/reference/): every public function and type
+```rust
+namespace app
+
+pub fn main() fails { std.sys.IoError, bson.Error } {
+    provide { std.sys.Host } {
+        let ada = bson.doc().with("name", "Ada").with("born", 1815i32)
+        let bytes = ada.to_bytes()?
+        let back = bson.Document.from_bytes(bytes)?
+        std.sys.Stdio.write_out("${back.get<str>("name")?}: $back\n")?
+    }
+}
+```
+
+Run `blood run` to print `Ada: {"name":"Ada","born":1815}`. The `i32` suffix selects a 32-bit BSON integer.
+
+## Working with documents
+
+[Look up a field](https://infinitytmbots.github.io/bson.blood/documents.html), [decode a struct](https://infinitytmbots.github.io/bson.blood/structs.html) or [convert a document to Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html). For data from a file or a request, see [input limits](https://infinitytmbots.github.io/bson.blood/untrusted-input.html).
+
+[API reference](https://infinitytmbots.github.io/bson.blood/reference/)
 
 ---
 
@@ -30,7 +52,7 @@ Source: https://infinitytmbots.github.io/bson.blood/documents.html
 
 # Documents
 
-Build a document with `bson.doc()` and `with`. Fields keep their order.
+Build a document with `bson.doc()` and `with`. Documents keep their field order. If a key appears twice, both entries survive and `get` returns the first.
 
 ```rust
 test "docs: build and look up" {
@@ -50,7 +72,7 @@ test "docs: build and look up" {
 
 ## Read without copying
 
-A `RawDocument` stays in its bytes and allocates nothing. It suits large documents of which you need a few fields.
+Use `RawDocument` to read a few fields from a large document without allocating a copy.
 
 ```rust
 test "docs: read in place" {
@@ -60,7 +82,7 @@ test "docs: read in place" {
 }
 ```
 
-It checks what it passes on the way. Call `validate()` first if the rest must be sound too.
+`get` stops at the first match. For a nested document or array, it checks the length and terminator. Call `validate()` to check all fields and nested values.
 
 ## Types
 
@@ -133,8 +155,8 @@ test "docs: Extended JSON" {
 }
 ```
 
-- `to_json` is easy to read, but a number can come back as another type.
-- `to_canonical_json` keeps every type exactly. Use it for backups and tests.
+- `to_json` uses relaxed Extended JSON. An integer can decode as a different numeric type.
+- `to_canonical_json` includes type tags such as `$numberInt` and `$numberLong`. Use it when the numeric type matters.
 - `from_json` reads both.
 
 ---
@@ -143,9 +165,7 @@ Source: https://infinitytmbots.github.io/bson.blood/untrusted-input.html
 
 # Untrusted input
 
-Lengths, nesting, UTF-8 and type bytes are checked before they are trusted. Bad input is an error with its position, never a crash.
-
-Set tighter limits when you know what to expect:
+The BSON decoder checks lengths, nesting, UTF-8 and type bytes. For small requests you can reject oversized documents before decoding their fields. This example accepts up to 64 KiB of JSON.
 
 ```rust
 fn read_event(body: str) -> bson.Document fails { bson.Error } {
@@ -163,11 +183,13 @@ test "docs: limits" {
 
 | Limit | Default |
 |---|---|
-| `max_bytes` | 16 MiB of input |
-| `max_depth` | 200 for BSON, 128 for Extended JSON |
-| `max_values` | 2,000,000 fields and array elements |
+| `max_bytes` | 16 MiB of input, including JSON whitespace |
+| `max_depth` | 200 for BSON, capped at 128 for Extended JSON by Blood 0.0.21 |
+| `max_values` | 2,000,000 fields and array elements, including Extended JSON wrapper fields |
 
-> Valid isn't the same as safe. A document from a user can contain MongoDB operators such as `$ne`. Never use one as a filter. Read the fields you expect, and build the filter from them.
+The outer document counts as level 1. Extended JSON wrappers can add both bytes and levels to the same data.
+
+> A valid BSON document can contain query operators such as `$ne`. Read the fields you expect as typed values and build the filter yourself.
 
 ---
 

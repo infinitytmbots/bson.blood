@@ -7,22 +7,22 @@ permalink: /
 
 # bson
 
-MongoDB's document format for the [Blood](https://blood-lang.org) programming language. It reads and writes [BSON](https://bsonspec.org) and Extended JSON, and maps documents to your own structs. To talk to a MongoDB server, use [mongo](https://infinitytmbots.github.io/mongo.blood/), which is built on it.
-
-{: .warning }
-> Blood is early pre-alpha and will change a lot, with no backward compatibility before 1.0.
-> This version is built and tested with Blood 0.0.19.
+This [Blood](https://blood-lang.org/) package reads and writes [BSON](https://bsonspec.org) and MongoDB Extended JSON. You can work with documents in memory without a database. Use [mongo](https://infinitytmbots.github.io/mongo.blood/) to connect to a server.
 
 ## Install
 
+Use Blood 0.0.21 for this release. The compiler is in pre-alpha and can introduce breaking changes.
+
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.0 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.1 --name bson
 blood pkg lock
 ```
 
-It has no dependencies and needs no capabilities.
+The package has no dependencies and requests no capabilities.
 
 ## First program
+
+Save this as `main.blood` in a package named `app`.
 
 ```rust
 namespace app
@@ -37,14 +37,10 @@ pub fn main() fails { std.sys.IoError, bson.Error } {
 }
 ```
 
-It prints `Ada: {"name":"Ada","born":1815}`.
+Run `blood run` to print `Ada: {"name":"Ada","born":1815}`. The `i32` suffix selects a 32-bit BSON integer.
 
-Number literals need a type, as in `1815i32`, because BSON has several kinds of number.
+## Working with documents
 
-## Where next
+[Look up a field](documents.html), [decode a struct](structs.html) or [convert a document to Extended JSON](extended-json.html). For data from a file or a request, see [input limits](untrusted-input.html).
 
-- [Documents](documents.html): build them and look things up
-- [Structs](structs.html): map documents to your own types
-- [Extended JSON](extended-json.html)
-- [Untrusted input](untrusted-input.html): limits for data you didn't write
-- [Reference](reference/): every public function and type
+[API reference](reference/)

@@ -6,7 +6,7 @@ nav_order: 2
 
 # Documents
 
-Build a document with `bson.doc()` and `with`. Fields keep their order.
+Build a document with `bson.doc()` and `with`. Documents keep their field order. If a key appears twice, both entries survive and `get` returns the first.
 
 ```rust
 test "docs: build and look up" {
@@ -26,7 +26,7 @@ test "docs: build and look up" {
 
 ## Read without copying
 
-A `RawDocument` stays in its bytes and allocates nothing. It suits large documents of which you need a few fields.
+Use `RawDocument` to read a few fields from a large document without allocating a copy.
 
 ```rust
 test "docs: read in place" {
@@ -36,7 +36,7 @@ test "docs: read in place" {
 }
 ```
 
-It checks what it passes on the way. Call `validate()` first if the rest must be sound too.
+`get` stops at the first match. For a nested document or array, it checks the length and terminator. Call `validate()` to check all fields and nested values.
 
 ## Types
 

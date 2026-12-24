@@ -1,14 +1,12 @@
 ---
 title: Untrusted input
-description: "Decode BSON and Extended JSON from strangers safely in Blood, with limits on size, depth and number of values."
+description: "Set byte, depth and field limits for BSON and Extended JSON in Blood."
 nav_order: 5
 ---
 
 # Untrusted input
 
-Lengths, nesting, UTF-8 and type bytes are checked before they are trusted. Bad input is an error with its position, never a crash.
-
-Set tighter limits when you know what to expect:
+The BSON decoder checks lengths, nesting, UTF-8 and type bytes. For small requests you can reject oversized documents before decoding their fields. This example accepts up to 64 KiB of JSON.
 
 ```rust
 fn read_event(body: str) -> bson.Document fails { bson.Error } {
@@ -26,9 +24,11 @@ test "docs: limits" {
 
 | Limit | Default |
 |---|---|
-| `max_bytes` | 16 MiB of input |
-| `max_depth` | 200 for BSON, 128 for Extended JSON |
-| `max_values` | 2,000,000 fields and array elements |
+| `max_bytes` | 16 MiB of input, including JSON whitespace |
+| `max_depth` | 200 for BSON, capped at 128 for Extended JSON by Blood 0.0.21 |
+| `max_values` | 2,000,000 fields and array elements, including Extended JSON wrapper fields |
+
+The outer document counts as level 1. Extended JSON wrappers can add both bytes and levels to the same data.
 
 {: .warning }
-> Valid isn't the same as safe. A document from a user can contain MongoDB operators such as `$ne`. Never use one as a filter. Read the fields you expect, and build the filter from them.
+> A valid BSON document can contain query operators such as `$ne`. Read the fields you expect as typed values and build the filter yourself.

@@ -16,6 +16,6 @@ test "docs: Extended JSON" {
 }
 ```
 
-- `to_json` is easy to read, but a number can come back as another type.
-- `to_canonical_json` keeps every type exactly. Use it for backups and tests.
+- `to_json` uses relaxed Extended JSON. An integer can decode as a different numeric type.
+- `to_canonical_json` includes type tags such as `$numberInt` and `$numberLong`. Use it when the numeric type matters.
 - `from_json` reads both.
