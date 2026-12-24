@@ -38,8 +38,8 @@ test "README: lookups" {
 
 test "README: in place" {
     let bytes = bson.doc().with("skip", "a long text").with("count", 3i32).to_bytes()?
-    let .Some(count) = bson.RawDocument.new(bytes)?.get("count")? else { return }
-    assert count.as_i64() == .Some(3)
+    let count = bson.RawDocument.new(bytes)?.get("count")?
+    assert count is .Some(n) && n.as_i64() == .Some(3)
 }
 
 test "README: JSON" {
@@ -48,7 +48,7 @@ test "README: JSON" {
     assert d.to_canonical_json() == r#"{"n":{"$numberInt":"5"},"at":{"$date":{"$numberLong":"1797984000000"}}}"#
 }
 
-test "README: reference table" {
+test "docs: type mappings and default decode limits" {
     let d = bson.doc()
         .with("a", 1i8).with("b", 1u16).with("c", 1u32).with("d", 1u64).with("e", std.u64.MAX).with("f", 1.5f32)
         .with("g", bson.array(["x"])).with("h", std.time.Timestamp { ns: 0 }).with("i", std.Uuid.nil())

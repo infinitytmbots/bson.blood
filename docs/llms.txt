@@ -10,7 +10,7 @@ Everything in one file: https://infinitytmbots.github.io/bson.blood/llms-full.tx
 - [Documents](https://infinitytmbots.github.io/bson.blood/documents.html): Build BSON documents in Blood, look up fields by type, read without copying, and see how Blood and BSON types match.
 - [Structs](https://infinitytmbots.github.io/bson.blood/structs.html): Map BSON documents to Blood structs and enums with derive: rename fields, set defaults and leave out empty values.
 - [Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html): Convert between BSON and MongoDB Extended JSON in Blood, in the relaxed or the canonical form.
-- [Untrusted input](https://infinitytmbots.github.io/bson.blood/untrusted-input.html): Decode BSON and Extended JSON from strangers safely in Blood, with limits on size, depth and number of values.
+- [Untrusted input](https://infinitytmbots.github.io/bson.blood/untrusted-input.html): Set byte, depth and field limits for BSON and Extended JSON in Blood.
 
 ## Reference
 
