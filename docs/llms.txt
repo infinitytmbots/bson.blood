@@ -2,27 +2,27 @@
 
 > bson reads and writes BSON and MongoDB Extended JSON in the Blood programming language, and maps documents to your own structs.
 
-Everything in one file: https://infinitytmbots.github.io/bson.blood/llms-full.txt
+Everything in one file: https://bson.bloodpkgs.org/llms-full.txt
 
 ## Guides
 
-- [Get started](https://infinitytmbots.github.io/bson.blood/): Install the BSON library for the Blood programming language, and encode and decode your first document.
-- [Documents](https://infinitytmbots.github.io/bson.blood/documents.html): Build BSON documents in Blood, look up fields by type, read without copying, and see how Blood and BSON types match.
-- [Structs](https://infinitytmbots.github.io/bson.blood/structs.html): Map BSON documents to Blood structs and enums with derive: rename fields, set defaults and leave out empty values.
-- [Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html): Convert between BSON and MongoDB Extended JSON in Blood, in the relaxed or the canonical form.
-- [Untrusted input](https://infinitytmbots.github.io/bson.blood/untrusted-input.html): Set byte, depth and field limits for BSON and Extended JSON in Blood.
+- [Get started](https://bson.bloodpkgs.org/): Install the BSON library for the Blood programming language, and encode and decode your first document.
+- [Documents](https://bson.bloodpkgs.org/documents.html): Build BSON documents in Blood, look up fields by type, read without copying, and see how Blood and BSON types match.
+- [Structs](https://bson.bloodpkgs.org/structs.html): Map BSON documents to Blood structs and enums with derive: rename fields, set defaults and leave out empty values.
+- [Extended JSON](https://bson.bloodpkgs.org/extended-json.html): Convert between BSON and MongoDB Extended JSON in Blood, in the relaxed or the canonical form.
+- [Untrusted input](https://bson.bloodpkgs.org/untrusted-input.html): Set byte, depth and field limits for BSON and Extended JSON in Blood.
 
 ## Reference
 
-- [Reference](https://infinitytmbots.github.io/bson.blood/reference/): Every public function and type of bson for the Blood programming language.
-- [Binary](https://infinitytmbots.github.io/bson.blood/reference/binary.html): bson.Binary in Blood: bytes, tagged with what they mean.
-- [DateTime](https://infinitytmbots.github.io/bson.blood/reference/datetime.html): bson.DateTime in Blood: milliseconds since 1970 in UTC.
-- [Decimal128](https://infinitytmbots.github.io/bson.blood/reference/decimal128.html): bson.Decimal128 in Blood: a decimal number with up to 34 digits and an exponent from -6176 to 6111.
-- [Document](https://infinitytmbots.github.io/bson.blood/reference/document.html): bson.Document in Blood: an ordered list of fields.
-- [Kind](https://infinitytmbots.github.io/bson.blood/reference/kind.html): bson.Kind in Blood: every BSON type.
-- [ObjectId](https://infinitytmbots.github.io/bson.blood/reference/objectid.html): bson.ObjectId in Blood: a 12-byte identifier: 4 bytes of seconds since 1970, 5 random bytes, and a 3-byte counter.
-- [RawDocument](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html): bson.RawDocument in Blood: a document still in its bytes.
-- [RawValue](https://infinitytmbots.github.io/bson.blood/reference/rawvalue.html): bson.RawValue in Blood: a value still in its bytes, with its framing already checked.
-- [Value](https://infinitytmbots.github.io/bson.blood/reference/value.html): bson.Value in Blood: any BSON value.
-- [Other types](https://infinitytmbots.github.io/bson.blood/reference/other-types.html): Reference for bson in Blood: Error.offset, Error.path, Error.
-- [Package](https://infinitytmbots.github.io/bson.blood/reference/package.html): Reference for bson in Blood: MAX_DEPTH, DecodeOptions, Encode, Decode, wrong_type, ModelAttrs.
+- [Reference](https://bson.bloodpkgs.org/reference/): Every public function and type of bson for the Blood programming language.
+- [Binary](https://bson.bloodpkgs.org/reference/binary.html): bson.Binary in Blood: bytes, tagged with what they mean.
+- [DateTime](https://bson.bloodpkgs.org/reference/datetime.html): bson.DateTime in Blood: milliseconds since 1970 in UTC.
+- [Decimal128](https://bson.bloodpkgs.org/reference/decimal128.html): bson.Decimal128 in Blood: a decimal number with up to 34 digits and an exponent from -6176 to 6111.
+- [Document](https://bson.bloodpkgs.org/reference/document.html): bson.Document in Blood: an ordered list of fields.
+- [Kind](https://bson.bloodpkgs.org/reference/kind.html): bson.Kind in Blood: every BSON type.
+- [ObjectId](https://bson.bloodpkgs.org/reference/objectid.html): bson.ObjectId in Blood: a 12-byte identifier: 4 bytes of seconds since 1970, 5 random bytes, and a 3-byte counter.
+- [RawDocument](https://bson.bloodpkgs.org/reference/rawdocument.html): bson.RawDocument in Blood: a document still in its bytes.
+- [RawValue](https://bson.bloodpkgs.org/reference/rawvalue.html): bson.RawValue in Blood: a value still in its bytes, with its framing already checked.
+- [Value](https://bson.bloodpkgs.org/reference/value.html): bson.Value in Blood: any BSON value.
+- [Other types](https://bson.bloodpkgs.org/reference/other-types.html): Reference for bson in Blood: Error.offset, Error.path, Error.
+- [Package](https://bson.bloodpkgs.org/reference/package.html): Reference for bson in Blood: MAX_DEPTH, DecodeOptions, Encode, Decode, wrong_type, ModelAttrs.

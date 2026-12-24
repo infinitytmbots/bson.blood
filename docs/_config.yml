@@ -2,8 +2,8 @@ title: "bson: BSON for Blood"
 description: "bson reads and writes BSON and MongoDB Extended JSON in the Blood programming language, and maps documents to your own structs."
 remote_theme: just-the-docs/just-the-docs@v0.12.0
 plugins: [jekyll-remote-theme, jekyll-seo-tag, jekyll-sitemap]
-url: https://infinitytmbots.github.io
-baseurl: /bson.blood
+url: https://bson.bloodpkgs.org
+baseurl: ""
 color_scheme: blood
 defaults:
   - scope: { path: "" }
@@ -11,7 +11,7 @@ defaults:
 heading_anchors: true
 aux_links:
   GitHub: https://github.com/infinitytmbots/bson.blood
-  mongo: https://infinitytmbots.github.io/mongo.blood/
+  mongo: https://mongo.bloodpkgs.org/
 callouts:
   warning: { title: Warning, color: red }
   note: { title: Note, color: grey-dk }

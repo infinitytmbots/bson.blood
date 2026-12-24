@@ -4,7 +4,7 @@
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/
+Source: https://bson.bloodpkgs.org/
 
 # bson
 
@@ -42,13 +42,13 @@ Run `blood run` to print `Ada: {"name":"Ada","born":1815}`. The `i32` suffix sel
 
 ## Working with documents
 
-[Look up a field](https://infinitytmbots.github.io/bson.blood/documents.html), [decode a struct](https://infinitytmbots.github.io/bson.blood/structs.html) or [convert a document to Extended JSON](https://infinitytmbots.github.io/bson.blood/extended-json.html). For data from a file or a request, see [input limits](https://infinitytmbots.github.io/bson.blood/untrusted-input.html).
+[Look up a field](https://bson.bloodpkgs.org/documents.html), [decode a struct](https://bson.bloodpkgs.org/structs.html) or [convert a document to Extended JSON](https://bson.bloodpkgs.org/extended-json.html). For data from a file or a request, see [input limits](https://bson.bloodpkgs.org/untrusted-input.html).
 
-[API reference](https://infinitytmbots.github.io/bson.blood/reference/)
+[API reference](https://bson.bloodpkgs.org/reference/)
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/documents.html
+Source: https://bson.bloodpkgs.org/documents.html
 
 # Documents
 
@@ -100,7 +100,7 @@ test "docs: read in place" {
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/structs.html
+Source: https://bson.bloodpkgs.org/structs.html
 
 # Structs
 
@@ -141,7 +141,7 @@ For types that need more than this, implement `bson.Encode` and `bson.Decode`.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/extended-json.html
+Source: https://bson.bloodpkgs.org/extended-json.html
 
 # Extended JSON
 
@@ -161,7 +161,7 @@ test "docs: Extended JSON" {
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/untrusted-input.html
+Source: https://bson.bloodpkgs.org/untrusted-input.html
 
 # Untrusted input
 
@@ -193,7 +193,7 @@ The outer document counts as level 1. Extended JSON wrappers can add both bytes 
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/binary.html
+Source: https://bson.bloodpkgs.org/reference/binary.html
 
 # Binary
 
@@ -308,7 +308,7 @@ The UUID, if this is subtype 4 and 16 bytes long.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/datetime.html
+Source: https://bson.bloodpkgs.org/reference/datetime.html
 
 # DateTime
 
@@ -396,11 +396,11 @@ pub struct Timestamp {
 }
 ```
 
-MongoDB's internal timestamp, used by the oplog and transactions. For dates, use [`DateTime`](https://infinitytmbots.github.io/bson.blood/reference/datetime.html#datetime).
+MongoDB's internal timestamp, used by the oplog and transactions. For dates, use [`DateTime`](https://bson.bloodpkgs.org/reference/datetime.html#datetime).
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/decimal128.html
+Source: https://bson.bloodpkgs.org/reference/decimal128.html
 
 # Decimal128
 
@@ -527,7 +527,7 @@ The nearest `f64`. Past its range this is an infinity or zero.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/document.html
+Source: https://bson.bloodpkgs.org/reference/document.html
 
 # Document
 
@@ -557,7 +557,7 @@ Reads one document, which must fill `bytes` exactly.
 pub fn Document.from_bytes_with(bytes: [u8], options: DecodeOptions) -> Document fails { Error }
 ```
 
-Like [`Document.from_bytes`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-from-bytes), with your own limits.
+Like [`Document.from_bytes`](https://bson.bloodpkgs.org/reference/document.html#document-from-bytes), with your own limits.
 
 ## Document.to_bytes
 
@@ -567,7 +567,7 @@ pub fn Document.to_bytes(d: Document) -> Vec<u8> fails { Error }
 
 The document as BSON.
 
-Fails if a key or regex holds a NUL byte, if nesting passes [`MAX_DEPTH`](https://infinitytmbots.github.io/bson.blood/reference/package.html#max-depth), or if the result
+Fails if a key or regex holds a NUL byte, if nesting passes [`MAX_DEPTH`](https://bson.bloodpkgs.org/reference/package.html#max-depth), or if the result
 would pass 2 GiB.
 
 ## Document.write_to
@@ -626,7 +626,7 @@ Sets `key` and returns the document, so calls can be chained.
 pub fn Document.with_value(move d: Document, key: view str, move value: Value) -> Document
 ```
 
-Like [`Document.with`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-with), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+Like [`Document.with`](https://bson.bloodpkgs.org/reference/document.html#document-with), for a [`Value`](https://bson.bloodpkgs.org/reference/value.html#value) you can hand over.
 
 ## Document.insert
 
@@ -642,7 +642,7 @@ Sets `key`, replacing its value in place or adding it at the end.
 pub fn Document.insert_value(mut d: Document, key: view str, move value: Value)
 ```
 
-Like [`Document.insert`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-insert), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+Like [`Document.insert`](https://bson.bloodpkgs.org/reference/document.html#document-insert), for a [`Value`](https://bson.bloodpkgs.org/reference/value.html#value) you can hand over.
 
 ## Document.push
 
@@ -659,7 +659,7 @@ way to write a key twice.
 pub fn Document.push_value(mut d: Document, key: view str, move value: Value)
 ```
 
-Like [`Document.push`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-push), for a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value) you can hand over.
+Like [`Document.push`](https://bson.bloodpkgs.org/reference/document.html#document-push), for a [`Value`](https://bson.bloodpkgs.org/reference/value.html#value) you can hand over.
 
 ## Document.contains
 
@@ -742,7 +742,7 @@ pub struct Entry {
 }
 ```
 
-One field of a [`Document`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document).
+One field of a [`Document`](https://bson.bloodpkgs.org/reference/document.html#document).
 
 ## doc
 
@@ -750,7 +750,7 @@ One field of a [`Document`](https://infinitytmbots.github.io/bson.blood/referenc
 pub fn doc() -> Document
 ```
 
-An empty document, ready for [`Document.with`](https://infinitytmbots.github.io/bson.blood/reference/document.html#document-with).
+An empty document, ready for [`Document.with`](https://bson.bloodpkgs.org/reference/document.html#document-with).
 
 ## value
 
@@ -758,7 +758,7 @@ An empty document, ready for [`Document.with`](https://infinitytmbots.github.io/
 pub fn value<T: Encode>(x: T) -> Value from {}
 ```
 
-Anything that can be written as BSON, as a [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value): `bson.value(5i32)`.
+Anything that can be written as BSON, as a [`Value`](https://bson.bloodpkgs.org/reference/value.html#value): `bson.value(5i32)`.
 
 ## array
 
@@ -767,11 +767,11 @@ pub fn array<T: Encode>(items: [T]) -> Value from {}
 ```
 
 An array from a list of anything that can be written as BSON: `bson.array(["a", "b"])`. For mixed
-types, pass a list of [`Value`](https://infinitytmbots.github.io/bson.blood/reference/value.html#value)s.
+types, pass a list of [`Value`](https://bson.bloodpkgs.org/reference/value.html#value)s.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/kind.html
+Source: https://bson.bloodpkgs.org/reference/kind.html
 
 # Kind
 
@@ -834,7 +834,7 @@ The name MongoDB's `$type` operator uses, such as `objectId` or `int`.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/objectid.html
+Source: https://bson.bloodpkgs.org/reference/objectid.html
 
 # ObjectId
 
@@ -932,7 +932,7 @@ capabilities: pass 5 random bytes and a random counter start.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html
+Source: https://bson.bloodpkgs.org/reference/rawdocument.html
 
 # RawDocument
 
@@ -946,7 +946,7 @@ pub struct RawDocument {
 A document still in its bytes. Copying it copies a pointer, and nothing here allocates.
 
 Each step checks what it touches: lengths, type bytes, terminators and UTF-8. Fields you don't
-reach aren't checked, so call [`RawDocument.validate`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument-validate) first if that matters.
+reach aren't checked, so call [`RawDocument.validate`](https://bson.bloodpkgs.org/reference/rawdocument.html#rawdocument-validate) first if that matters.
 
 ## RawDocument.to_document
 
@@ -996,7 +996,7 @@ Checks the whole document, nested ones included, without allocating.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/rawvalue.html
+Source: https://bson.bloodpkgs.org/reference/rawvalue.html
 
 # RawValue
 
@@ -1092,7 +1092,7 @@ pub struct RawEntry {
 }
 ```
 
-One field of a [`RawDocument`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument).
+One field of a [`RawDocument`](https://bson.bloodpkgs.org/reference/rawdocument.html#rawdocument).
 
 ## RawIter.next
 
@@ -1111,11 +1111,11 @@ pub struct RawIter {
 }
 ```
 
-Walks the fields of a [`RawDocument`](https://infinitytmbots.github.io/bson.blood/reference/rawdocument.html#rawdocument).
+Walks the fields of a [`RawDocument`](https://bson.bloodpkgs.org/reference/rawdocument.html#rawdocument).
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/value.html
+Source: https://bson.bloodpkgs.org/reference/value.html
 
 # Value
 
@@ -1284,7 +1284,7 @@ A regular expression, as MongoDB stores it. This package doesn't run them.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/other-types.html
+Source: https://bson.bloodpkgs.org/reference/other-types.html
 
 # Other types
 
@@ -1338,7 +1338,7 @@ Every failure in this package. Offsets count bytes from the start of the input.
 
 ---
 
-Source: https://infinitytmbots.github.io/bson.blood/reference/package.html
+Source: https://bson.bloodpkgs.org/reference/package.html
 
 # Package
 
@@ -1392,7 +1392,7 @@ pub trait Decode {
 pub fn wrong_type(expected: str, found: Value) -> Error
 ```
 
-The error for a value of the wrong type, for your own [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode) implementations.
+The error for a value of the wrong type, for your own [`Decode`](https://bson.bloodpkgs.org/reference/package.html#decode) implementations.
 
 ## ModelAttrs
 
@@ -1414,7 +1414,7 @@ What `@bson.Model(..)` may set on a field or variant.
 pub trait Model {}
 ```
 
-Derives [`Encode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#encode) and [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode).
+Derives [`Encode`](https://bson.bloodpkgs.org/reference/package.html#encode) and [`Decode`](https://bson.bloodpkgs.org/reference/package.html#decode).
 
 A struct becomes a document with its fields in order. When reading, unknown fields are ignored,
 and a missing one falls back to `.None` for an `Option` or to the field's default if it has
@@ -1452,7 +1452,7 @@ A `T` from a document.
 pub fn derive_encode(s: std.meta.Schema) -> std.meta.DerivePlan
 ```
 
-Compile-time half of `@derive(bson.Model)` for [`Encode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#encode).
+Compile-time half of `@derive(bson.Model)` for [`Encode`](https://bson.bloodpkgs.org/reference/package.html#encode).
 
 ## derive_decode
 
@@ -1460,4 +1460,4 @@ Compile-time half of `@derive(bson.Model)` for [`Encode`](https://infinitytmbots
 pub fn derive_decode(s: std.meta.Schema) -> std.meta.DerivePlan
 ```
 
-Compile-time half of `@derive(bson.Model)` for [`Decode`](https://infinitytmbots.github.io/bson.blood/reference/package.html#decode).
+Compile-time half of `@derive(bson.Model)` for [`Decode`](https://bson.bloodpkgs.org/reference/package.html#decode).
