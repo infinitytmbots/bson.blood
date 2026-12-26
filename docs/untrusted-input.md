@@ -25,7 +25,7 @@ test "docs: limits" {
 | Limit | Default |
 |---|---|
 | `max_bytes` | 16 MiB of input, including JSON whitespace |
-| `max_depth` | 200 for BSON, capped at 128 for Extended JSON by Blood 0.0.21 |
+| `max_depth` | 200 for BSON, capped at 128 for Extended JSON by Blood 0.0.23 |
 | `max_values` | 2,000,000 fields and array elements, including Extended JSON wrapper fields |
 
 The outer document counts as level 1. Extended JSON wrappers can add both bytes and levels to the same data.

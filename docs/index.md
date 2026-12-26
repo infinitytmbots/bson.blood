@@ -11,10 +11,10 @@ This [Blood](https://blood-lang.org/) package reads and writes [BSON](https://bs
 
 ## Install
 
-Use Blood 0.0.21 for this release. The compiler is in pre-alpha and can introduce breaking changes.
+Use Blood 0.0.23 for this release. The compiler is in pre-alpha and can introduce breaking changes.
 
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.1 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.2 --name bson
 blood pkg lock
 ```
 

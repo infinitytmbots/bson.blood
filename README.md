@@ -6,10 +6,10 @@ Read and write [BSON](https://bsonspec.org) and MongoDB Extended JSON in [Blood]
 
 ## Get started
 
-This release targets Blood 0.0.21. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
+This release targets Blood 0.0.23. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
 
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.1 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.2 --name bson
 blood pkg lock
 ```
 
