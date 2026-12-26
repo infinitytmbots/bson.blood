@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+Updated the toolchain to Blood 0.0.23. BSON encoding and decoding are unchanged.
+
 ## 0.1.1
 
 Updated the toolchain to Blood 0.0.21. BSON encoding and decoding are unchanged.

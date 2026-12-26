@@ -1,8 +1,8 @@
 /// BSON, MongoDB's document format, with Extended JSON and struct mapping.
 Package {
     name: "bson"
-    version: "0.1.1"
-    toolchain: "0.0.21"
+    version: "0.1.2"
+    toolchain: "0.0.23"
     caps: []
     test_caps: [.Env, .Fs]
 }
