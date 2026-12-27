@@ -117,3 +117,29 @@ test "every way of cutting a document short is refused" {
         assert (try bson.Document.from_bytes(whole.view_of()[0..n])) is .Err(_)
     }
 }
+
+test "write_to preserves earlier documents on failure and can append again" {
+    let out = std.bytes.Bytes.new()
+    let first = person()
+    first.write_to(mut out)?
+    let prefix = first.to_bytes()?
+    assert std.bytes.eq(out, prefix)
+    let bad = bson.doc().with("large", "x".repeat(4096)).with("nested", bson.doc().with("bad\0key", 1i32))
+    assert (try bad.write_to(mut out)) == .Err(.NulByte { what: "key" })
+    assert std.bytes.eq(out, prefix)
+    assert (try nested(bson.MAX_DEPTH + 1).write_to(mut out)) == .Err(.TooDeep { limit: bson.MAX_DEPTH })
+    assert std.bytes.eq(out, prefix)
+    let second = everything()?
+    second.write_to(mut out)?
+    assert std.bytes.eq(out.view_range(0, prefix.len()), prefix)
+    assert std.bytes.eq(out.view_range(prefix.len(), out.len()), second.to_bytes()?)
+}
+
+test "a scoped value in an array counts both containers and the scope fields" {
+    let scoped = bson.CodeWithScope { code: "x", scope: bson.doc().with("x", 1i32) }
+    let d = bson.doc().with_value("a", .Array([.CodeWithScope(scoped)]))
+    let bytes = d.to_bytes()?
+    assert bson.Document.from_bytes_with(bytes, bson.DecodeOptions { max_depth: 3, max_values: 3 })? == d
+    assert (try bson.Document.from_bytes_with(bytes, bson.DecodeOptions { max_depth: 2 })) == .Err(.TooDeep { limit: 2 })
+    assert (try bson.Document.from_bytes_with(bytes, bson.DecodeOptions { max_values: 2 })) == .Err(.TooLarge { size: 3, limit: 2 })
+}

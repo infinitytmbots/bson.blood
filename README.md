@@ -2,14 +2,14 @@
 
 Read and write [BSON](https://bsonspec.org) and MongoDB Extended JSON in [Blood](https://blood-lang.org/). Use `bson.Document` for individual fields or `@derive(bson.Model)` to decode a whole struct. For a database connection, use [mongo](https://github.com/infinitytmbots/mongo.blood).
 
-[Documentation](https://infinitytmbots.github.io/bson.blood/) · [API reference](docs/reference/index.md) · [BSON corpus tests](#testing)
+[Documentation](https://bson.bloodpkgs.org/) · [API reference](docs/reference/index.md) · [BSON corpus tests](#testing)
 
 ## Get started
 
-This release targets Blood 0.0.23. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
+This release targets Blood 0.0.25. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
 
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.2 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.3 --name bson
 blood pkg lock
 ```
 
@@ -128,6 +128,6 @@ Run `blood check`, `blood lint` and `blood test` in the checkout. By default the
 MONGODB_SPECS=/path/to/specifications blood test --show-output
 ```
 
-The [corpus test](corpus_tests.blood) checks valid documents, malformed BSON and Extended JSON parse errors. [Linux CI](.github/workflows/ci.yml) also runs the readers under AddressSanitizer.
+The [corpus test](corpus_tests.blood) checks that reading each field in place gives the same result as decoding the whole document. It also checks malformed BSON and Extended JSON parse errors. [Linux CI](.github/workflows/ci.yml) runs the codec and model tests under AddressSanitizer and exercises each [property test](property_tests.blood) with 256 seeds. To repeat those generated cases locally, run `blood test --seeds 0:256 property_tests.blood`.
 
 [Changelog](CHANGELOG.md) · [Issues](https://github.com/infinitytmbots/bson.blood/issues) · [MIT license](LICENSE) · Independent of MongoDB and the Blood team.
