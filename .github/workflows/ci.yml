@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      BLOOD_VERSION: 0.0.23 # Keep in step with `toolchain` in package.blood.
+      BLOOD_VERSION: 0.0.25 # Keep in step with `toolchain` in package.blood.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,8 +40,9 @@ jobs:
         run: |
           test -d "$MONGODB_SPECS/source/bson-corpus/tests"
           blood test --show-output
+          blood test --seeds 0:256 property_tests.blood
       - name: Native parser checks
         env:
           MONGODB_SPECS: ${{ github.workspace }}/.mongodb-specs
           BLOOD_NO_VERDICT_CACHE: '1'
-        run: blood test --asan codec_tests.blood raw_tests.blood json_tests.blood corpus_tests.blood decimal128_tests.blood
+        run: blood test --asan codec_tests.blood raw_tests.blood json_tests.blood corpus_tests.blood decimal128_tests.blood document_tests.blood model_tests.blood

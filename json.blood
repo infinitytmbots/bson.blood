@@ -26,14 +26,14 @@ impl std.Show for Value {
     fn show(v: Self, mut out: str) {
         let text = std.bytes.Bytes.new()
         json_value(mut text, v, .Relaxed)
-        out.push(owned_text(text))
+        out.push(text.into_str_lossy())
     }
 }
 
 priv fn json_text(d: Document, form: Form) -> str {
     let out = std.bytes.Bytes.new()
     json_document(mut out, d, form)
-    owned_text(out)
+    out.into_str_lossy()
 }
 
 priv fn json_document(mut out: std.bytes.Bytes, d: Document, form: Form) {
@@ -299,7 +299,8 @@ priv fn double_from(s: str) -> f64 fails { Error } {
         "Infinity" => std.f64.INFINITY,
         "-Infinity" => std.f64.NEG_INFINITY,
         _ => {
-            for b in std.bytes.of_str(s) {
+            let bytes: [u8] = s
+            for b in bytes {
                 if !std.text.is_ascii_digit(b) && b != '.' && b != '-' && b != '+' && b != 'e' && b != 'E' { fail invalid("double") }
             }
             try { std.num.parse_f64(s)? } catch { std.Malformed { .. } => fail invalid("double") }

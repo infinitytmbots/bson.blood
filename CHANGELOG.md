@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+For Blood 0.0.25. Extended JSON now hands the output buffer to the string conversion and checks double literals without copying them. The public API and BSON format are unchanged.
+
 ## 0.1.2
 
 Updated the toolchain to Blood 0.0.23. BSON encoding and decoding are unchanged.

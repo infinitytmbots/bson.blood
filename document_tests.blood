@@ -153,3 +153,16 @@ test "keys and values can be slices of text that goes away" {
     assert d.len() == 6
     assert d.get<str>("b")? == "2"
 }
+
+test "unsigned integers keep every bit across the Int64 to Decimal128 boundary" {
+    let last = std.i64.MAX.to_u64()
+    let d = bson.doc().with("last", last).with("next", last + 1).with("max", std.u64.MAX)
+    for copy in [bson.Document.from_bytes(d.to_bytes()?)?, bson.Document.from_json(d.to_canonical_json())?] {
+        assert copy.get_view("last") is .Some(.Int64(_))
+        assert copy.get_view("next") is .Some(.Decimal128(_))
+        assert copy.get<u64>("last")? == last
+        assert copy.get<u64>("next")? == last + 1
+        assert copy.get<u64>("max")? == std.u64.MAX
+        assert (try copy.get<i64>("next")) == .Err(.OutOfRange { path: "next", expected: "i64" })
+    }
+}

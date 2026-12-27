@@ -94,3 +94,15 @@ test "a struct survives bytes and JSON" {
     assert bson.from_document<User>(bson.Document.from_bytes(d.to_bytes()?)?)? == ada()
     assert bson.from_document<User>(bson.Document.from_json(d.to_canonical_json())?)? == ada()
 }
+
+test "skip_none keeps present values and defaults apply only to missing fields" {
+    let user = ada()
+    user.nickname = .Some("A")
+    let d = bson.to_document(user)?
+    assert d.get<str>("nickname")? == "A"
+    assert bson.from_document<User>(d)? == user
+    d.insert_value("nickname", .Null)
+    assert bson.from_document<User>(d)?.nickname is .None
+    d.insert_value("visits", .Null)
+    assert (try bson.from_document<User>(d)) is .Err(.WrongType { path: "visits", found: .Null, .. })
+}

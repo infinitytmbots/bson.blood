@@ -38,6 +38,18 @@ priv fn same_json(got: str, want: str, doubles: bool) -> bool {
     a == b
 }
 
+/// Decode field by field, retaining duplicate keys and their order.
+priv fn read_raw(bytes: [u8]) -> bson.Document fails { bson.Error } {
+    let raw = bson.RawDocument.new(bytes)?
+    raw.validate()?
+    let it = raw.iter()
+    let d = bson.doc()
+    while it.next()? is .Some(entry) {
+        d.push_value(std.text.from_utf8_lossy(entry.key), entry.value.to_value()?)
+    }
+    d
+}
+
 priv fn check_valid(mut t: Tally, name: str, case: std.json.Value, doubles: bool) {
     t.valid += 1
     let lossy = case.get_view("lossy") is .Some(_)
@@ -46,7 +58,7 @@ priv fn check_valid(mut t: Tally, name: str, case: std.json.Value, doubles: bool
     let .Ok(d) = from_hex(cb) else { check(mut t, name, "canonical BSON is refused", false); return }
     if !lossy { check(mut t, name, "BSON to BSON", to_hex(d) == std.text.upper(cb)) }
     check(mut t, name, "BSON to canonical JSON: ${d.to_canonical_json()}", same_json(d.to_canonical_json(), cj, doubles))
-    check(mut t, name, "raw validate", (try { bson.RawDocument.new(hex(cb))?.validate()? }) is .Ok(_))
+    check(mut t, name, "raw fields differ from decoded BSON", (try read_raw(hex(cb))) is .Ok(raw) && raw == d)
     let .Ok(from_json) = (try bson.Document.from_json(cj)) else { check(mut t, name, "canonical JSON is refused", false); return }
     if !lossy { check(mut t, name, "canonical JSON to BSON", to_hex(from_json) == std.text.upper(cb)) }
     check(mut t, name, "canonical JSON to itself", same_json(from_json.to_canonical_json(), cj, doubles))

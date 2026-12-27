@@ -50,6 +50,14 @@ test "every type has a canonical and a relaxed form" {
     }
 }
 
+test "Extended JSON preserves long UTF-8 text and rejects non-ASCII digits in doubles" {
+    let text = "é🙂".repeat(512)
+    let d = bson.doc().with("text", text)
+    assert bson.Document.from_json(d.to_json())? == d
+    assert "\"$text\"" == bson.Value.Str(text).to_json()
+    assert refused(r#"{"x":{"$numberDouble":"1.２"}}"#)
+}
+
 test "canonical JSON reads back as the same document" {
     let d = everything()?
     assert bson.Document.from_json(d.to_canonical_json())? == sorted_regex(d)

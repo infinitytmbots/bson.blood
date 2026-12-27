@@ -7,14 +7,14 @@ permalink: /
 
 # bson
 
-This [Blood](https://blood-lang.org/) package reads and writes [BSON](https://bsonspec.org) and MongoDB Extended JSON. You can work with documents in memory without a database. Use [mongo](https://infinitytmbots.github.io/mongo.blood/) to connect to a server.
+This [Blood](https://blood-lang.org/) package reads and writes [BSON](https://bsonspec.org) and MongoDB Extended JSON. You can work with documents in memory without a database. Use [mongo](https://mongo.bloodpkgs.org/) to connect to a server.
 
 ## Install
 
-Use Blood 0.0.23 for this release. The compiler is in pre-alpha and can introduce breaking changes.
+Use Blood 0.0.25 for this release. The compiler is in pre-alpha and can introduce breaking changes.
 
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.2 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.3 --name bson
 blood pkg lock
 ```
 

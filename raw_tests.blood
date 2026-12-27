@@ -80,3 +80,32 @@ test "raw lookup checks framing on every nested document and array" {
         assert (try raw.get("d")) is .Err(.Malformed { at: 11, .. })
     }
 }
+
+test "raw lookup stops at the first match while validation reads the remaining fields" {
+    let d = bson.doc().with("key", 1i32)
+    d.push("key", 2i32)
+    d.push("tail", true)
+    let bytes = d.to_bytes()?
+    let at = bytes.len() - 2
+    bytes[at] = 2u8
+    let raw = bson.RawDocument.new(bytes)?
+    let .Some(first) = raw.get("key")? else { assert false; return }
+    assert first.as_i64() == .Some(1)
+    assert (try raw.get("missing")) is .Err(.Malformed { at: bad, .. }) && bad == at
+    assert (try raw.validate()) is .Err(.Malformed { at: bad, .. }) && bad == at
+    assert (try bson.Document.from_bytes(bytes)) is .Err(.Malformed { at: bad, .. }) && bad == at
+}
+
+test "raw arrays expose decimal indexes and preserve the original numeric types" {
+    let bytes = bson.doc().with("a", bson.array([i for i in 0i64..12])).to_bytes()?
+    let raw = bson.RawDocument.new(bytes)?
+    let .Some(a) = raw.get("a")? else { assert false; return }
+    assert a.kind() == .Array
+    let .Some(items) = a.as_document()? else { assert false; return }
+    let .Some(ten) = items.get("10")? else { assert false; return }
+    assert ten.as_i64() == .Some(10)
+    assert ten.as_f64() == .None
+    assert ten.as_document()? is .None
+    assert ten.to_value()? == .Int64(10)
+    assert items.get("12")? is .None
+}
