@@ -1,15 +1,15 @@
 # bson
 
-Read and write [BSON](https://bsonspec.org) and MongoDB Extended JSON in [Blood](https://blood-lang.org/). Use `bson.Document` for individual fields or `@derive(bson.Model)` to decode a whole struct. For a database connection, use [mongo](https://github.com/infinitytmbots/mongo.blood).
+Read and write [BSON](https://bsonspec.org) and MongoDB Extended JSON in [Blood](https://blood-lang.org/). Use `bson.RawDocument` for zero-copy reads, `bson.Document` to build and edit documents, or `@derive(bson.Model)` to decode a whole struct. For a database connection, use [mongo](https://github.com/infinitytmbots/mongo.blood).
 
 [Documentation](https://bson.bloodpkgs.org/) · [API reference](docs/reference/index.md) · [BSON corpus tests](#testing)
 
 ## Get started
 
-This release targets Blood 0.0.25. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
+This release targets Blood 0.0.26. The compiler is in pre-alpha and can introduce breaking changes. The package has no dependencies and requests no capabilities.
 
 ```sh
-blood pkg add github:infinitytmbots/bson.blood@v0.1.3 --name bson
+blood pkg add github:infinitytmbots/bson.blood@v0.1.4 --name bson
 blood pkg lock
 ```
 
@@ -86,6 +86,8 @@ test "in place" {
 }
 ```
 
+Use `get_path("users.0.name")` for nested fields and `count()` for the number of fields at the current level. [Read concatenated documents](docs/documents.md#read-without-copying) with `RawDocument.parse_prefix`.
+
 Call `validate()` to check the rest of the document, including nested values. To bound the size, depth or field count when decoding, pass `bson.DecodeOptions` to `from_bytes_with` or `from_json_with`. See [input limits](docs/untrusted-input.md).
 
 ### Extended JSON
@@ -130,4 +132,6 @@ MONGODB_SPECS=/path/to/specifications blood test --show-output
 
 The [corpus test](corpus_tests.blood) checks that reading each field in place gives the same result as decoding the whole document. It also checks malformed BSON and Extended JSON parse errors. [Linux CI](.github/workflows/ci.yml) runs the codec and model tests under AddressSanitizer and exercises each [property test](property_tests.blood) with 256 seeds. To repeat those generated cases locally, run `blood test --seeds 0:256 property_tests.blood`.
 
-[Changelog](CHANGELOG.md) · [Issues](https://github.com/infinitytmbots/bson.blood/issues) · [MIT license](LICENSE) · Independent of MongoDB and the Blood team.
+[Changelog](CHANGELOG.md) · [Issues](https://github.com/infinitytmbots/bson.blood/issues) · [Security](SECURITY.md) · [MIT license](LICENSE) · Independent of MongoDB and the Blood team.
+
+bson.blood operates solely on a non-profit basis. The license lets you use it for anything, also commercially.

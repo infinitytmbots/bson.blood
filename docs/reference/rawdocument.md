@@ -41,6 +41,15 @@ pub fn RawDocument.new(bytes: [u8]) -> RawDocument fails { Error }
 
 Wraps `bytes`, which must hold exactly one document.
 
+<h2 id="rawdocument-parse-prefix">RawDocument.parse_prefix</h2>
+
+```rust
+pub fn RawDocument.parse_prefix(bytes: [u8]) -> RawDocument fails { Error }
+```
+
+Borrows the first document in `bytes`, leaving any trailing bytes unchecked.
+Skip `doc.bytes().len()` bytes to reach the next document.
+
 <h2 id="rawdocument-bytes">RawDocument.bytes</h2>
 
 ```rust
@@ -55,6 +64,14 @@ The whole document, length prefix included.
 pub fn RawDocument.iter(d: RawDocument) -> RawIter
 ```
 
+<h2 id="rawdocument-count">RawDocument.count</h2>
+
+```rust
+pub fn RawDocument.count(d: RawDocument) -> u64 fails { Error }
+```
+
+Counts fields at this level, including duplicate keys, in one pass.
+
 <h2 id="rawdocument-get">RawDocument.get</h2>
 
 ```rust
@@ -62,6 +79,16 @@ pub fn RawDocument.get(d: RawDocument, key: str) -> Option<RawValue> fails { Err
 ```
 
 The first field called `key`. Fails if the bytes before it are malformed.
+
+<h2 id="rawdocument-get-path">RawDocument.get_path</h2>
+
+```rust
+pub fn RawDocument.get_path(d: RawDocument, path: str) -> Option<RawValue> fails { Error }
+```
+
+Follows a dotted path such as `users.0.name`, taking the first match at each level.
+Empty segments name empty keys. Use [`RawDocument.get`](rawdocument.html#rawdocument-get) for a literal key containing dots.
+Returns `.None` for a missing field or a scalar before the end of the path.
 
 <h2 id="rawdocument-validate">RawDocument.validate</h2>
 

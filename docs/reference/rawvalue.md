@@ -66,6 +66,14 @@ pub fn RawValue.as_str_bytes(v: RawValue) -> Option<[u8]>
 
 The text of a `Str`, as valid UTF-8 bytes in place.
 
+<h2 id="rawvalue-as-binary">RawValue.as_binary</h2>
+
+```rust
+pub fn RawValue.as_binary(v: RawValue) -> Option<(u8, [u8])>
+```
+
+The binary subtype and borrowed payload, without either length prefix for old binary data.
+
 <h2 id="rawvalue-as-object-id">RawValue.as_object_id</h2>
 
 ```rust

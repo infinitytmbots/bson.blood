@@ -26,17 +26,27 @@ test "docs: build and look up" {
 
 ## Read without copying
 
-Use `RawDocument` to read a few fields from a large document without allocating a copy.
+Use `RawDocument.new(bytes)` for exactly one document. When a buffer holds several documents, `parse_prefix` borrows the first one. Its byte length includes the length prefix and final NUL.
 
 ```rust
 test "docs: read in place" {
-    let bytes = bson.doc().with("skip", "a long text").with("count", 3i32).to_bytes()?
-    let count = bson.RawDocument.new(bytes)?.get("count")?
-    assert count is .Some(n) && n.as_i64() == .Some(3)
+    let out = std.bytes.Bytes.new()
+    bson.doc().with("tags", bson.array(["new", "gift"])).write_to(mut out)?
+    bson.doc().with("total", 40i32).write_to(mut out)?
+
+    let first = bson.RawDocument.parse_prefix(out)?
+    assert first.count()? == 1
+    assert first.get_path("tags.1")? is .Some(tag) && std.bytes.eq(tag.as_str_bytes() ?? [], "gift")
+    let second = bson.RawDocument.new(out.view_range(first.bytes().len(), out.len()))?
+    assert second.get("total")? is .Some(n) && n.as_i64() == .Some(40)
 }
 ```
 
-`get` stops at the first match. For a nested document or array, it checks the length and terminator. Call `validate()` to check all fields and nested values.
+- `get("a.b")` looks up one literal key. `get_path("a.b")` looks up `b` inside `a`. Each step takes the first match. Array indexes start at zero. Missing fields and paths through a scalar return `.None`.
+- `count()` walks the current level once, including duplicate keys. For an array, call `as_document()?` on the raw value and count the entries in the resulting view.
+- `as_binary()` returns the subtype and a borrowed slice of the payload. It strips the extra length prefix on old binary data.
+
+Lookups check the fields they pass. Nested documents and arrays get a length and terminator check until you descend into them. Call `validate()` to check every field at every level.
 
 ## Types
 

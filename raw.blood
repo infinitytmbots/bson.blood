@@ -38,6 +38,16 @@ pub struct RawIter {
 /// Wraps `bytes`, which must hold exactly one document.
 pub fn RawDocument.new(bytes: [u8]) -> RawDocument fails { Error } { raw_at(bytes, 0)? }
 
+/// Borrows the first document in `bytes`, leaving any trailing bytes unchecked.
+/// Skip `doc.bytes().len()` bytes to reach the next document.
+pub fn RawDocument.parse_prefix(bytes: [u8]) -> RawDocument fails { Error } { raw_prefix(bytes, 0)? }
+
+priv fn raw_prefix(bytes: [u8], base: u64) -> RawDocument fails { Error } {
+    let size = length(bytes, base)?
+    if size > bytes.len() { fail malformed(base, "the document runs past the end") }
+    raw_at(bytes[0..size], base)?
+}
+
 priv fn raw_at(bytes: [u8], base: u64) -> RawDocument fails { Error } {
     if bytes.len() < 5 { fail malformed(base, "a document is at least 5 bytes") }
     if std.bytes.load_u32_le(bytes, 0).to_u64() != bytes.len() { fail malformed(base, "the document's length doesn't match its bytes") }
@@ -50,8 +60,38 @@ pub fn RawDocument.bytes(d: RawDocument) -> [u8] { d.bytes }
 
 pub fn RawDocument.iter(d: RawDocument) -> RawIter { RawIter { doc: d, pos: 4 } }
 
+/// Counts fields at this level, including duplicate keys, in one pass.
+pub fn RawDocument.count(d: RawDocument) -> u64 fails { Error } {
+    let it = d.iter()
+    let n: u64 = 0
+    while it.next()? is .Some(_) { n += 1 }
+    n
+}
+
 /// The first field called `key`. Fails if the bytes before it are malformed.
-pub fn RawDocument.get(d: RawDocument, key: str) -> Option<RawValue> fails { Error } {
+pub fn RawDocument.get(d: RawDocument, key: str) -> Option<RawValue> fails { Error } { get_bytes(d, key)? }
+
+/// Follows a dotted path such as `users.0.name`, taking the first match at each level.
+/// Empty segments name empty keys. Use [[RawDocument.get]] for a literal key containing dots.
+/// Returns `.None` for a missing field or a scalar before the end of the path.
+pub fn RawDocument.get_path(d: RawDocument, path: str) -> Option<RawValue> fails { Error } {
+    let bytes: [u8] = path
+    let start: u64 = 0
+    let current = d
+    loop {
+        let end = std.bytes.find_byte(bytes, start, bytes.len(), '.')
+        let .Some(value) = get_bytes(current, bytes[start..end])? else { return .None }
+        // Borrow from d directly so the result outlives the local view.
+        let lo = value.at - d.base
+        let data = d.bytes[lo..lo + value.data.len()]
+        if end == bytes.len() { return .Some(RawValue { tag: value.tag, data, at: value.at }) }
+        if value.tag != .Document && value.tag != .Array { return .None }
+        current = RawDocument { bytes: data, base: value.at }
+        start = end + 1
+    }
+}
+
+priv fn get_bytes(d: RawDocument, key: [u8]) -> Option<RawValue> from { d } fails { Error } {
     let pos: u64 = 4
     while entry_at(d, mut pos)? is .Some(e) {
         if std.bytes.eq(e.key, key) { return .Some(e.value) }
@@ -106,12 +146,7 @@ priv fn measure(kind: Kind, rest: [u8], at: u64) -> u64 fails { Error } {
             let pattern = cstring_size(rest, at)?
             pattern + cstring_size(rest[pattern..], at + pattern)?
         },
-        .Document | .Array => {
-            let size = length(rest, at)?
-            if size > rest.len() { fail malformed(at, "the document runs past the end") }
-            let _ = raw_at(rest[0..size], at)?
-            size
-        },
+        .Document | .Array => raw_prefix(rest, at)?.bytes.len(),
         .Binary => binary_size(rest, at)?,
         .CodeWithScope => {
             let total = length(rest, at)?
@@ -190,6 +225,16 @@ pub fn RawValue.as_f64(v: RawValue) -> Option<f64> {
 /// The text of a `Str`, as valid UTF-8 bytes in place.
 pub fn RawValue.as_str_bytes(v: RawValue) -> Option<[u8]> {
     if v.tag is .Str { .Some(v.data[4..v.data.len() - 1]) } else { .None }
+}
+
+/// The binary subtype and borrowed payload, without either length prefix for old binary data.
+pub fn RawValue.as_binary(v: RawValue) -> Option<(u8, [u8])> {
+    if v.tag is .Binary { .Some(binary_parts(v.data)) } else { .None }
+}
+
+priv fn binary_parts(data: [u8]) -> (u8, [u8]) {
+    let start: u64 = if data[4] == Binary.OLD { 9 } else { 5 }
+    (data[4], data[start..])
 }
 
 pub fn RawValue.as_object_id(v: RawValue) -> Option<ObjectId> {

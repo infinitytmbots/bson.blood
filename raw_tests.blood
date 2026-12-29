@@ -102,10 +102,95 @@ test "raw arrays expose decimal indexes and preserve the original numeric types"
     let .Some(a) = raw.get("a")? else { assert false; return }
     assert a.kind() == .Array
     let .Some(items) = a.as_document()? else { assert false; return }
+    assert items.count()? == 12
+    assert raw.get_path("a.10")? is .Some(n) && n.as_i64() == .Some(10)
     let .Some(ten) = items.get("10")? else { assert false; return }
     assert ten.as_i64() == .Some(10)
     assert ten.as_f64() == .None
     assert ten.as_document()? is .None
     assert ten.to_value()? == .Int64(10)
     assert items.get("12")? is .None
+}
+
+test "dotted paths follow the first match through documents and array indexes" {
+    let user = bson.doc().with("名前", "Ada")
+    let d = bson.doc().with("users", bson.array([user])).with("users.0.名前", 7i32)
+    d.push("users", bson.doc().with("other", true))
+    let bytes = d.to_bytes()?
+    let raw = bson.RawDocument.new(bytes)?
+    assert raw.get_path("users.0.名前")? is .Some(name) && std.bytes.eq(name.as_str_bytes() ?? [], "Ada")
+    assert raw.get("users.0.名前")? is .Some(literal) && literal.as_i64() == .Some(7)
+    let .Some(users) = raw.get_path("users")? else { assert false; return }
+    assert users.kind() == .Array
+    let .Some(items) = users.as_document()? else { assert false; return }
+    assert items.get_path("0.名前")? is .Some(n) && std.bytes.eq(n.as_str_bytes() ?? [], "Ada")
+    assert raw.get_path("users.1")? is .None
+    assert raw.get_path("users.other")? is .None
+    assert raw.get_path("users.0.名前.x")? is .None
+    assert raw.count()? == 3
+}
+
+test "empty path segments look up empty keys" {
+    let bytes = bson.doc().with("", bson.doc().with("", bson.doc().with("", 1i32))).to_bytes()?
+    let raw = bson.RawDocument.new(bytes)?
+    assert raw.get_path("")? is .Some(inner) && inner.kind() == .Document
+    assert raw.get_path("..")? is .Some(n) && n.as_i64() == .Some(1)
+}
+
+test "prefix parsing reads one document at a time" {
+    let out = std.bytes.Bytes.new()
+    bson.doc().write_to(mut out)?
+    person().write_to(mut out)?
+    assert (try bson.RawDocument.new(out)) is .Err(.Malformed { .. })
+    let first = bson.RawDocument.parse_prefix(out)?
+    assert first.bytes().len() == 5 && first.count()? == 0
+    let rest = out.view_range(first.bytes().len(), out.len())
+    let second = bson.RawDocument.parse_prefix(rest)?
+    assert second.bytes().len() == rest.len() && second.to_document()? == person()
+    for n in 0..rest.len() {
+        assert (try bson.RawDocument.parse_prefix(rest[0..n])) is .Err(.Malformed { at: 0, .. })
+    }
+}
+
+test "prefix parsing rejects invalid lengths and checks the declared terminator" {
+    let bytes: Vec<u8> = [5,0,0,0,1,0]
+    assert (try bson.RawDocument.parse_prefix(bytes)) is .Err(.Malformed { at: 4, .. })
+    for n in 0u8..5 {
+        bytes[0] = n
+        assert (try bson.RawDocument.parse_prefix(bytes)) is .Err(.Malformed { at: 0, .. })
+    }
+    bytes[3] = 128
+    assert (try bson.RawDocument.parse_prefix(bytes)) is .Err(.Malformed { at: 0, .. })
+}
+
+test "counts stay shallow and path errors keep the outer byte offset" {
+    let bytes = bson.doc().with("d", bson.doc().with("first", 1i32).with("bad", true)).to_bytes()?
+    let at = bytes.len() - 3
+    bytes[at] = 2
+    let raw = bson.RawDocument.new(bytes)?
+    assert raw.count()? == 1
+    assert raw.get_path("d.first")? is .Some(n) && n.as_i64() == .Some(1)
+    assert (try raw.get_path("d.bad")) is .Err(.Malformed { at: bad, .. }) && bad == at
+    let .Some(v) = raw.get("d")? else { assert false; return }
+    let .Some(inner) = v.as_document()? else { assert false; return }
+    assert (try inner.count()) is .Err(.Malformed { at: bad, .. }) && bad == at
+}
+
+@budget(max_heap_allocs: 0)
+priv fn check_binary_path(bytes: [u8], expected: u8) fails { bson.Error } {
+    let raw = bson.RawDocument.parse_prefix(bytes)?
+    assert raw.count()? == 1
+    let .Some(value) = raw.get_path("a_very_long_field_name_for_a_binary_document.payload")? else { assert false; return }
+    let .Some((subtype, data)) = value.as_binary() else { assert false; return }
+    assert subtype == expected && std.bytes.eq(data, [0u8, 1, 255])
+}
+
+test "raw binary borrows the payload without subtype or length prefixes" {
+    for subtype in [bson.Binary.GENERIC, bson.Binary.OLD, bson.Binary.USER_DEFINED] {
+        let inner = bson.doc().with("payload", bson.Binary { subtype, bytes: [0, 1, 255] })
+        let bytes = bson.doc().with("a_very_long_field_name_for_a_binary_document", inner).to_bytes()?
+        check_binary_path(bytes, subtype)?
+    }
+    let bytes = bson.doc().with("s", "text").to_bytes()?
+    assert bson.RawDocument.new(bytes)?.get("s")? is .Some(s) && s.as_binary() is .None
 }
