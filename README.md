@@ -1,5 +1,7 @@
 # bson
 
+[![BloodPkg](https://bloodpkg.org/badge/infinitytmbots/bson.blood.svg)](https://bloodpkg.org/pkg/infinitytmbots/bson.blood/)
+
 Read and write [BSON](https://bsonspec.org) and MongoDB Extended JSON in [Blood](https://blood-lang.org/). Use `bson.Document` for individual fields or `@derive(bson.Model)` to decode a whole struct. For a database connection, use [mongo](https://github.com/infinitytmbots/mongo.blood).
 
 [Documentation](https://bson.bloodpkgs.org/) · [API reference](docs/reference/index.md) · [BSON corpus tests](#testing)
