@@ -63,6 +63,7 @@ test "any document reads back from its bytes, owned and raw" (seed: u64, mut ran
     assert bson.Document.from_bytes(bytes)? == d
     let raw = bson.RawDocument.new(bytes)?
     raw.validate()?
+    assert raw.count()? == d.entries().len()
     assert raw.to_document()? == d
 }
 

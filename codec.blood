@@ -79,8 +79,8 @@ priv fn read_value(v: RawValue, depth: u64, mut budget: Budget) -> Value fails {
         .Document => .Document(read_document(raw_at(data, v.at)?, depth + 1, mut budget)?),
         .Array => .Array(read_array(raw_at(data, v.at)?, depth + 1, mut budget)?),
         .Binary => {
-            let start: u64 = if data[4] == Binary.OLD { 9 } else { 5 }
-            .Binary(Binary { subtype: data[4], bytes: data[start..].to_vec() })
+            let (subtype, bytes) = binary_parts(data)
+            .Binary(Binary { subtype, bytes: bytes.to_vec() })
         },
         .Undefined => .Undefined,
         .ObjectId => .ObjectId(object_id_at(data, 0)),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+For Blood 0.0.26. Nothing that worked before has changed.
+
+- `RawDocument.get_path` follows dotted paths through documents and arrays. `get` still treats dots literally.
+- `RawDocument.parse_prefix` borrows the first document from a larger buffer. `RawDocument.count` counts fields at the current level, including duplicates.
+- `RawValue.as_binary` exposes the subtype and payload without copying.
+
 ## 0.1.3
 
 For Blood 0.0.25. Extended JSON now hands the output buffer to the string conversion and checks double literals without copying them. The public API and BSON format are unchanged.

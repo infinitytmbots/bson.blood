@@ -10,9 +10,15 @@ test "docs: build and look up" {
 }
 
 test "docs: read in place" {
-    let bytes = bson.doc().with("skip", "a long text").with("count", 3i32).to_bytes()?
-    let count = bson.RawDocument.new(bytes)?.get("count")?
-    assert count is .Some(n) && n.as_i64() == .Some(3)
+    let out = std.bytes.Bytes.new()
+    bson.doc().with("tags", bson.array(["new", "gift"])).write_to(mut out)?
+    bson.doc().with("total", 40i32).write_to(mut out)?
+
+    let first = bson.RawDocument.parse_prefix(out)?
+    assert first.count()? == 1
+    assert first.get_path("tags.1")? is .Some(tag) && std.bytes.eq(tag.as_str_bytes() ?? [], "gift")
+    let second = bson.RawDocument.new(out.view_range(first.bytes().len(), out.len()))?
+    assert second.get("total")? is .Some(n) && n.as_i64() == .Some(40)
 }
 
 @derive(Copy, Eq, bson.Model)
