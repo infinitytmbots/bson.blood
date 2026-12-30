@@ -1,0 +1,332 @@
+/// Exact limits, and values that are almost right.
+namespace bson.tests
+
+/// Values that all differ: one of each type, and the closest ones that aren't the same.
+priv fn all_different() -> Vec<bson.Value> {
+    let (id, other) = (bson.ObjectId.from_bytes([1; 12]), bson.ObjectId.from_bytes([2; 12]))
+    [
+        .Double(1.0), .Double(1.5), .Double(std.f64.NAN), .Double(std.f64.INFINITY), .Double(std.f64.NEG_INFINITY), .Int32(1), .Int32(2), .Int64(1), .Int64(2),
+        .Decimal128(bson.Decimal128.from_i64(1)), .Decimal128(bson.Decimal128.from_i64(2)),
+        .Str("a"), .Str("b"), .Str(""), .Symbol("a"), .Symbol("b"), .JavaScript("a"), .JavaScript("b"),
+        .Document(bson.doc()), .Document(bson.doc().with("a", 1i32)), .Document(bson.doc().with("a", 2i32)), .Document(bson.doc().with("b", 1i32)),
+        .Array([]), .Array([.Int32(1)]), .Array([.Int32(2)]), .Array([.Int32(1), .Int32(1)]),
+        .Binary(bson.Binary { subtype: 0, bytes: [1] }), .Binary(bson.Binary { subtype: 5, bytes: [1] }), .Binary(bson.Binary { subtype: 0, bytes: [2] }),
+        .ObjectId(id), .ObjectId(other), .Bool(true), .Bool(false), .DateTime(bson.DateTime.from_millis(1)), .DateTime(bson.DateTime.from_millis(2)),
+        .Regex(bson.Regex.new("a", "")), .Regex(bson.Regex.new("a", "i")), .Regex(bson.Regex.new("b", "")),
+        .DbPointer(bson.DbPointer { target: "a", id }), .DbPointer(bson.DbPointer { target: "b", id }), .DbPointer(bson.DbPointer { target: "a", id: other }),
+        .CodeWithScope(bson.CodeWithScope { code: "a", scope: bson.doc() }), .CodeWithScope(bson.CodeWithScope { code: "b", scope: bson.doc() }),
+        .CodeWithScope(bson.CodeWithScope { code: "a", scope: bson.doc().with("a", 1i32) }),
+        .Timestamp(bson.Timestamp { time: 1, increment: 1 }), .Timestamp(bson.Timestamp { time: 1, increment: 2 }), .Timestamp(bson.Timestamp { time: 2, increment: 1 }),
+        .Undefined, .Null, .MinKey, .MaxKey,
+    ]
+}
+
+test "a value equals itself and nothing else" {
+    let (all, same) = (all_different(), all_different())
+    for i in 0..all.len() {
+        for j in 0..same.len() { assert (all[i] == same[j]) == (i == j) }
+    }
+}
+
+test "every value reads back from bytes, in place and from JSON as the same one" {
+    for v in all_different() {
+        let d = bson.doc().with_value("v", v.clone())
+        let bytes = d.to_bytes()?
+        assert bson.Document.from_bytes(bytes)? == d
+        let raw = bson.RawDocument.new(bytes)?
+        raw.validate()?
+        assert raw.get("v")? is .Some(found) && found.kind() == v.kind() && found.to_value()? == v
+        assert bson.Document.from_json(d.to_canonical_json())? == d
+    }
+}
+
+/// Bytes that aren't UTF-8, although each was used for text somewhere: sequences that end early, characters in
+/// more bytes than they need, halves of surrogate pairs and code points past the last one.
+priv fn broken_text() -> Vec<Vec<u8>> {
+    [
+        [0xff], [0xfe], [0x80], [0xbf], [0xc0], [0xc2], [0xe0], [0xe1, 0x80], [0xf0], [0xf1, 0x80, 0x80], [0xc2, 0x20], [0xe1, 0x20, 0x80], [0xe1, 0x80, 0x20],
+        [0xf1, 0x20, 0x80, 0x80], [0xf1, 0x80, 0x20, 0x80], [0xf1, 0x80, 0x80, 0x20], [0xc2, 0xc2], [0xc3, 0xa9, 0x80],
+        [0xc0, 0x80], [0xc1, 0xbf], [0xe0, 0x80, 0x80], [0xe0, 0x9f, 0xbf], [0xf0, 0x80, 0x80, 0x80], [0xf0, 0x8f, 0xbf, 0xbf],
+        [0xf8, 0x80, 0x80, 0x80, 0x80], [0xfc, 0x80, 0x80, 0x80, 0x80, 0x80],
+        [0xed, 0xa0, 0x80], [0xed, 0xbf, 0xbf], [0xed, 0xa0, 0x80, 0xed, 0xb0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf5, 0x80, 0x80, 0x80],
+    ]
+}
+
+/// The document's bytes with `from` replaced by `to`, which is as long.
+priv fn swapped(d: bson.Document, from: [u8], to: [u8]) -> Vec<u8> fails { bson.Error } {
+    let out = d.to_bytes()?
+    for at in 0..out.len() - from.len() + 1 {
+        if std.bytes.eq(out[at..at + from.len()], from) {
+            for i in 0..to.len() { out[at + i] = to[i] }
+            return out
+        }
+    }
+    fail .Missing { path: "the text to replace" }
+}
+
+test "text that isn't UTF-8 is refused wherever a document can hold text" {
+    let id = bson.ObjectId.from_bytes([1; 12])
+    for bad in broken_text() {
+        let mark = "?".repeat(bad.len())
+        let places = [
+            bson.doc().with("v", mark), bson.doc().with(mark, 1i32), bson.doc().with("v", bson.doc().with(mark, 1i32)), bson.doc().with("v", bson.array([mark.clone()])),
+            bson.doc().with_value("v", .Symbol(mark.clone())), bson.doc().with_value("v", .JavaScript(mark.clone())),
+            bson.doc().with_value("v", .Regex(bson.Regex.new(mark, ""))), bson.doc().with_value("v", .DbPointer(bson.DbPointer { target: mark.clone(), id })),
+            bson.doc().with_value("v", .CodeWithScope(bson.CodeWithScope { code: mark.clone(), scope: bson.doc() })),
+            bson.doc().with_value("v", .CodeWithScope(bson.CodeWithScope { code: "", scope: bson.doc().with(mark, 1i32) })),
+        ]
+        for d in places {
+            let bytes = swapped(d, mark, bad)?
+            assert (try bson.Document.from_bytes(bytes)) is .Err(.InvalidUtf8 { .. })
+            assert (try { bson.RawDocument.new(bytes)?.validate()? }) is .Err(.InvalidUtf8 { .. })
+        }
+    }
+}
+
+test "the first and last characters of each UTF-8 length are kept" {
+    for text in ["\0", "\x7f", "\u{80}", "\u{7ff}", "\u{800}", "\u{d7ff}", "\u{e000}", "\u{ffff}", "\u{10000}", "\u{10ffff}"] {
+        let d = bson.doc().with("v", text)
+        assert bson.Document.from_bytes(d.to_bytes()?)?.get<str>("v")? == text
+        assert bson.Document.from_json(d.to_canonical_json())?.get<str>("v")? == text
+    }
+}
+
+/// `levels` documents in each other as bytes, which this package wouldn't write past its limit.
+priv fn nested_bytes(levels: u64, in_scope: bool) -> Vec<u8> {
+    let inner: Vec<u8> = [5, 0, 0, 0, 0]
+    for _ in 1..levels {
+        let value: Vec<u8> = if in_scope { [] } else { inner.clone() }
+        if in_scope {
+            // The size of all, an empty text and the scope.
+            value.push_u32_le((4 + 5 + inner.len()).to_u32())
+            value.push_u32_le(1)
+            value.push(0)
+            value.push_bytes(inner)
+        }
+        let out: Vec<u8> = []
+        out.push_u32_le((4 + 3 + value.len() + 1).to_u32())
+        out.push(if in_scope { 15 } else { 3 })
+        out.push('a')
+        out.push(0)
+        out.push_bytes(value)
+        out.push(0)
+        inner = out
+    }
+    inner
+}
+
+test "both readers stop at the same depth, scopes of code included" {
+    for in_scope in [false, true] {
+        let deepest = nested_bytes(bson.MAX_DEPTH, in_scope)
+        bson.RawDocument.new(deepest)?.validate()?
+        let _ = bson.Document.from_bytes(deepest)?
+        let deeper = nested_bytes(bson.MAX_DEPTH + 1, in_scope)
+        assert (try { bson.RawDocument.new(deeper)?.validate()? }) == .Err(.TooDeep { limit: bson.MAX_DEPTH })
+        assert (try bson.Document.from_bytes(deeper)) == .Err(.TooDeep { limit: bson.MAX_DEPTH })
+    }
+}
+
+test "plain JSON numbers change their type exactly at the limits" {
+    let cases: [(str, bson.Kind); 14] = [
+        ("0", .Int32), ("-0", .Int32), ("2147483647", .Int32), ("2147483648", .Int64), ("-2147483648", .Int32), ("-2147483649", .Int64),
+        ("9223372036854775807", .Int64), ("9223372036854775808", .Double), ("-9223372036854775808", .Int64), ("-9223372036854775809", .Double),
+        ("1.0", .Double), ("1e0", .Double), ("1E0", .Double), ("-1.5", .Double),
+    ]
+    for (text, kind) in cases {
+        let d = bson.Document.from_json("{\"n\":${text}}")?
+        assert d.get_view("n") is .Some(v) && v.kind() == kind
+    }
+    for (wrapper, last, next) in [("$$numberInt", "2147483647", "2147483648"), ("$$numberInt", "-2147483648", "-2147483649"),
+        ("$$numberLong", "9223372036854775807", "9223372036854775808"), ("$$numberLong", "-9223372036854775808", "-9223372036854775809")] {
+        let _ = bson.Document.from_json("{\"n\":{\"${wrapper}\":\"${last}\"}}")?
+        assert (try bson.Document.from_json("{\"n\":{\"${wrapper}\":\"${next}\"}}")) is .Err(.Json { .. })
+    }
+}
+
+/// `text` as each type of number that holds it exactly. Doubles from 2^53 on have tests of their own.
+priv fn as_numbers(text: str) -> Vec<bson.Value> fails { bson.Error } {
+    let out: Vec<bson.Value> = [.Decimal128(bson.Decimal128.parse(text)?), .Decimal128(bson.Decimal128.parse("${text}.0")?)]
+    let whole: Option<i64> = try std.num.parse_i64(text)
+    if whole is .Some(n) {
+        out.push(.Int64(n))
+        if n >= std.i32.MIN.to_i64() && n <= std.i32.MAX.to_i64() { out.push(.Int32(n.to_i32())) }
+        if n > -9_007_199_254_740_992 && n < 9_007_199_254_740_992 { out.push(.Double(n.to_f64())) }
+    }
+    out
+}
+
+/// `T` takes numbers from `least` to `most`, and neither `below` nor `above`, whatever type they are stored as.
+priv fn check_range<T: bson.Decode + std.Show>(below: str, least: str, most: str, above: str) fails { bson.Error } {
+    for text in [least.clone(), most.clone()] { for v in as_numbers(text)? { assert std.text.show(v.to<T>()?) == text } }
+    for text in [below.clone(), above.clone()] { for v in as_numbers(text)? { assert (try v.to<T>()) is .Err(.OutOfRange { .. }) } }
+}
+
+test "each integer type takes exactly its own range from every number type" {
+    check_range<i8>("-129", "-128", "127", "128")?
+    check_range<i16>("-32769", "-32768", "32767", "32768")?
+    check_range<i32>("-2147483649", "-2147483648", "2147483647", "2147483648")?
+    check_range<i64>("-9223372036854775809", "-9223372036854775808", "9223372036854775807", "9223372036854775808")?
+    check_range<u8>("-1", "0", "255", "256")?
+    check_range<u16>("-1", "0", "65535", "65536")?
+    check_range<u32>("-1", "0", "4294967295", "4294967296")?
+    check_range<u64>("-1", "0", "18446744073709551615", "18446744073709551616")?
+}
+
+test "a datetime needs every separator and every digit" {
+    let good = "2020-02-29T12:34:56.789+01:30"
+    let want = bson.DateTime.parse_rfc3339(good)?
+    assert bson.DateTime.parse_rfc3339("2020-02-29t11:04:56.789z")? == want
+    let bytes = std.bytes.of_str(good)
+    for i in 0..bytes.len() {
+        let one = bytes.clone()
+        one[i] = '_'
+        assert (try bson.DateTime.parse_rfc3339(std.text.from_utf8_lossy(one))) is .Err(.Invalid { .. })
+        assert (try bson.DateTime.parse_rfc3339(good[0..i])) is .Err(.Invalid { .. })
+    }
+    for text in [
+        "2020-00-01T00:00:00Z", "2020-13-01T00:00:00Z", "2020-01-00T00:00:00Z", "2020-01-32T00:00:00Z", "2021-02-29T00:00:00Z", "1900-02-29T00:00:00Z",
+        "2020-01-01T24:00:00Z", "2020-01-01T00:60:00Z", "2020-01-01T00:00:60Z", "2020-01-01T00:00:00+24:00", "2020-01-01T00:00:00+00:60",
+        "2020-01-01T00:00:00ZZ", "2020-01-01T00:00:00.Z", " 2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z ",
+    ] { assert (try bson.DateTime.parse_rfc3339(text)) is .Err(.Invalid { .. }) }
+    for (text, ms) in [
+        ("1970-01-01T00:00:00Z", 0i64), ("1970-01-01T00:00:00.001Z", 1), ("1970-01-01T00:00:00.0019Z", 1), ("1969-12-31T23:59:59.999Z", -1),
+        ("1970-01-01T23:59:59Z", 86_399_000), ("1970-01-02T00:00:00+23:59", 60_000), ("1970-01-01T00:00:00-23:59", 86_340_000),
+        ("9999-12-31T23:59:59.999Z", 253_402_300_799_999), ("0000-01-01T00:00:00Z", -62_167_219_200_000),
+    ] { assert bson.DateTime.parse_rfc3339(text)?.millis() == ms }
+}
+
+test "arrays count as levels when written, like documents and scopes" {
+    for kind in ["array", "document", "scope"] {
+        let v: bson.Value = .Null
+        // The outer document is level 1.
+        for _ in 1..bson.MAX_DEPTH { v = wrapped(kind, v) }
+        let bytes = bson.doc().with_value("v", v.clone()).to_bytes()?
+        bson.RawDocument.new(bytes)?.validate()?
+        assert (try bson.doc().with_value("v", wrapped(kind, v)).to_bytes()) == .Err(.TooDeep { limit: bson.MAX_DEPTH })
+    }
+}
+
+priv fn wrapped(kind: str, v: bson.Value) -> bson.Value {
+    match kind {
+        "array" => .Array([v.clone()]),
+        "document" => .Document(bson.doc().with_value("v", v.clone())),
+        _ => .CodeWithScope(bson.CodeWithScope { code: "", scope: bson.doc().with_value("v", v.clone()) }),
+    }
+}
+
+test "old binary data can be empty, and its inner length has to fit" {
+    let d = bson.doc().with("b", bson.Binary { subtype: bson.Binary.OLD, bytes: [] })
+    let bytes = d.to_bytes()?
+    assert bson.Document.from_bytes(bytes)? == d && bson.RawDocument.new(bytes)?.to_document()? == d
+    // The outer length is at 7, and the inner one at 12.
+    for (at, value) in [(7u64, 3u8), (12, 1)] {
+        let wrong = bytes.clone()
+        wrong[at] = value
+        assert (try bson.Document.from_bytes(wrong)) is .Err(.Malformed { .. })
+    }
+}
+
+test "a string without its closing NUL is reported where the NUL should be" {
+    let bytes = bson.doc().with("s", "abc").to_bytes()?
+    // 4 for the document's length, 3 for the type and key, 4 for the string's length and 3 for its text.
+    bytes[14] = 'd'
+    assert (try bson.Document.from_bytes(bytes)) is .Err(.Malformed { at: 14, .. })
+}
+
+test "only subtype 4 with 16 bytes is a UUID" {
+    let id = std.Uuid { hi: 1, lo: 2 }
+    let good = bson.Binary.from_uuid(id)
+    assert good.to_uuid() == .Some(id)
+    assert bson.Binary { subtype: bson.Binary.GENERIC, bytes: good.bytes.clone() }.to_uuid() == .None
+    for n in [0u64, 15, 17, 32] { assert bson.Binary { subtype: bson.Binary.UUID, bytes: Vec.filled(n, 0u8) }.to_uuid() == .None }
+}
+
+test "relaxed JSON writes datetimes as text from 1970 to the last millisecond of 9999" {
+    for (ms, json) in [
+        (0i64, r#"{"t":{"$date":"1970-01-01T00:00:00Z"}}"#), (-1, r#"{"t":{"$date":{"$numberLong":"-1"}}}"#),
+        (253_402_300_799_999, r#"{"t":{"$date":"9999-12-31T23:59:59.999Z"}}"#), (253_402_300_800_000, r#"{"t":{"$date":{"$numberLong":"253402300800000"}}}"#),
+    ] {
+        let d = bson.doc().with("t", bson.DateTime.from_millis(ms))
+        assert d.to_json() == json && bson.Document.from_json(json)? == d
+    }
+}
+
+priv fn whole(x: f64) -> Result<i64, bson.Error> { try bson.value(x).to<i64>() }
+
+test "a double is an i64 from -2^63 up to but without 2^63" {
+    assert whole(-9_223_372_036_854_775_808.0) == .Ok(std.i64.MIN) && whole(9_223_372_036_854_774_784.0) == .Ok(9_223_372_036_854_774_784)
+    assert whole(9_223_372_036_854_775_808.0) is .Err(_) && whole(-9_223_372_036_854_777_856.0) is .Err(_)
+    assert whole(-0.0) == .Ok(0) && whole(0.5) is .Err(_) && whole(std.f64.INFINITY) is .Err(_)
+}
+
+test "a double is a u64 from 0 up to but without 2^64" {
+    for (x, n) in [
+        (0.0f64, 0u64), (-0.0, 0), (9_007_199_254_740_992.0, 9_007_199_254_740_992), (9_223_372_036_854_774_784.0, 9_223_372_036_854_774_784),
+        (9_223_372_036_854_775_808.0, 9_223_372_036_854_775_808), (18_446_744_073_709_549_568.0, 18_446_744_073_709_549_568),
+    ] { assert bson.value(x).to<u64>()? == n }
+    for x in [18_446_744_073_709_551_616.0f64, -1.0, 0.5, -0.5, 1e300, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] {
+        assert (try bson.value(x).to<u64>()) == .Err(.OutOfRange { path: "", expected: "u64" })
+    }
+}
+
+test "Decimal128 keeps all 34 digits, and only integers become integers" {
+    // The zero at the end is one of the 34 digits, so it stays.
+    for text in ["1234567890123456789012345678901230", "1.234567890123456789012345678901230", "1000000000000000000000000000000000"] {
+        assert "${bson.Decimal128.parse(text)?}" == text
+    }
+    for text in ["NaN", "Infinity", "-Infinity", "0.1", "1E-1", "1E+20", "-1E+19"] {
+        let d = bson.Decimal128.parse(text)?
+        assert d.to_i64() == .None && d.to_u64() == .None
+    }
+    for (text, n) in [("1E+3", 1000i64), ("1000E-3", 1), ("-0", 0), ("0E+6111", 0), ("0E-6176", 0), ("9223372036854775807", std.i64.MAX)] {
+        assert bson.Decimal128.parse(text)?.to_i64() == .Some(n)
+    }
+    assert bson.Decimal128.parse("-1")?.to_u64() == .None && bson.Decimal128.parse("9223372036854775808")?.to_i64() == .None
+}
+
+@derive(Copy, Eq, bson.Model)
+struct Maybe {
+    always: Option<i32>,
+    @bson.Model(skip_none)
+    sometimes: Option<i32>,
+    @bson.Model(rename: "other")
+    renamed: Option<i32>,
+}
+
+test "None is written as null, unless the field says to leave it out" {
+    assert bson.to_document(Maybe { always: .None, sometimes: .None, renamed: .None })?.to_json() == r#"{"always":null,"other":null}"#
+    assert bson.to_document(Maybe { always: .Some(1), sometimes: .Some(2), renamed: .Some(3) })?.to_json() == r#"{"always":1,"sometimes":2,"other":3}"#
+}
+
+test "every error is a sentence, with the field if there is one" {
+    let cases: [(bson.Error, str); 13] = [
+        (.Malformed { at: 12, reason: "why" }, "invalid BSON at byte 12: why"),
+        (.InvalidUtf8 { at: 3 }, "invalid UTF-8 at byte 3"),
+        (.UnknownType { at: 4, tag: 0x7a }, "unknown BSON type 0x7a at byte 4"),
+        (.TooDeep { limit: 200 }, "nested more than 200 levels deep"),
+        (.TooLarge { size: 9, limit: 8 }, "too large: 9, and the limit is 8"),
+        (.Json { at: 5, reason: "why" }, "invalid Extended JSON at byte 5: why"),
+        (.Invalid { what: "UUID", at: 0 }, "invalid UUID at byte 0"),
+        (.NulByte { what: "key" }, "a key can't contain a NUL byte"),
+        (.Missing { path: "a.b" }, "missing field `a.b`"),
+        (.WrongType { path: "a", expected: "a string", found: .Int32 }, "field `a`: expected a string, found int"),
+        (.WrongType { path: "", expected: "a string", found: .Null }, "expected a string, found null"),
+        (.OutOfRange { path: "a", expected: "i8" }, "field `a`: the number doesn't fit in i8"),
+        (.OutOfRange { path: "", expected: "i8" }, "the number doesn't fit in i8"),
+    ]
+    for (e, text) in cases { assert "$e" == text }
+}
+
+test "an ObjectId's error points at the first digit that is wrong or too many" {
+    for (text, wrong) in [("", 0u64), ("507f1f77bcf86cd79943901", 23), ("507f1f77bcf86cd7994390111", 24), ("507f1f77bcf86cd799439011zz", 24), ("50_", 2)] {
+        assert (try bson.ObjectId.parse(text)) == .Err(.Invalid { what: "ObjectId", at: wrong })
+    }
+}
+
+test "a datetime becomes a time up to the last millisecond that fits in nanoseconds" {
+    let (first, last) = (-9_223_372_036_854i64, 9_223_372_036_854i64)
+    for ms in [first, last] {
+        assert bson.DateTime.from_millis(ms).to_time() is .Some(t) && t.ns == ms * 1_000_000 && bson.DateTime.from_time(t).millis() == ms
+    }
+    for ms in [first - 1, last + 1] { assert bson.DateTime.from_millis(ms).to_time() == .None }
+}

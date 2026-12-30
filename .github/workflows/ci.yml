@@ -46,4 +46,4 @@ jobs:
         env:
           MONGODB_SPECS: ${{ github.workspace }}/.mongodb-specs
           BLOOD_NO_VERDICT_CACHE: '1'
-        run: blood test --asan codec_tests.blood raw_tests.blood json_tests.blood corpus_tests.blood decimal128_tests.blood document_tests.blood model_tests.blood
+        run: blood test --asan codec_tests.blood raw_tests.blood json_tests.blood corpus_tests.blood decimal128_tests.blood document_tests.blood model_tests.blood edge_tests.blood

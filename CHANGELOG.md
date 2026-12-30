@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+For Blood 0.0.28.
+
+- A `Double` from 2^63 up to 2^64 now reads as a `u64`. Before, it failed with `OutOfRange`.
+
 ## 0.1.4
 
 For Blood 0.0.26. Nothing that worked before has changed.
