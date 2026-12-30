@@ -51,6 +51,13 @@ priv fn f64_to_i64(x: f64) -> Option<i64> {
     if n.to_f64() == x { .Some(n) } else { .None }
 }
 
+/// `x` as an integer if it is one. The bounds are 0 and 2^64, which `f64` holds exactly.
+priv fn f64_to_u64(x: f64) -> Option<u64> {
+    if !(x >= 0.0 && x < 18_446_744_073_709_551_616.0) { return .None }
+    let n = x.to_u64()
+    if n.to_f64() == x { .Some(n) } else { .None }
+}
+
 impl Encode for i8 { fn to_bson(x: Self) -> Value { .Int32(x.to_i32()) } }
 impl Encode for i16 { fn to_bson(x: Self) -> Value { .Int32(x.to_i32()) } }
 impl Encode for i32 { fn to_bson(x: Self) -> Value { .Int32(x) } }
@@ -103,11 +110,13 @@ impl Decode for u16 { fn from_bson(v: Value) -> u16 fails { Error } { integer(v,
 impl Decode for u32 { fn from_bson(v: Value) -> u32 fails { Error } { integer(v, 0, std.u32.MAX.to_i64(), "u32")?.to_u32() } }
 impl Decode for u64 {
     fn from_bson(v: Value) -> u64 fails { Error } {
-        if v is .Decimal128(d) {
-            let .Some(n) = d.to_u64() else { fail out_of_range("u64") }
-            return n
+        let n: Option<u64> = match v {
+            .Double(x) => f64_to_u64(x),
+            .Decimal128(d) => d.to_u64(),
+            _ => return integer(v, 0, std.i64.MAX, "u64")?.to_u64(),
         }
-        integer(v, 0, std.i64.MAX, "u64")?.to_u64()
+        let .Some(whole) = n else { fail out_of_range("u64") }
+        whole
     }
 }
 /// Reads a `Double`, or an integer that `f64` holds exactly.
