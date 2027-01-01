@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+Updated the toolchain to Blood 0.0.30. The public API, BSON format and Extended JSON are unchanged.
+
 ## 0.1.5
 
 For Blood 0.0.28.
